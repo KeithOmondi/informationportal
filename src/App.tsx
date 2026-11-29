@@ -9,6 +9,7 @@ import { disconnectSocket, initSocket } from "./services/socket";
 import { Loader2 } from "lucide-react";
 import { refreshUser } from "./store/slices/adminAuthSlice";
 import InstallButton from "./components/InstallButton";
+import UpdateNotice from "./components/UpdateNotice";
 
 /* =====================================================
     APP CONTENT
@@ -69,6 +70,7 @@ const App = () => {
     <Provider store={store}>
       <BrowserRouter>
         <AppContent />
+        <UpdateNotice />
         <Toaster
           position="top-right"
           toastOptions={{

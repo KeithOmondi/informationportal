@@ -19,10 +19,27 @@ import { registerRoute } from 'workbox-routing'
 import { NetworkFirst, NetworkOnly } from 'workbox-strategies'
 import { replayPendingRequests } from './lib/syncManager'
 
+// One time only (30/11/2026, the move to a new server): pages still running the old app are refreshed, so
+// nobody is left calling the old server. The marker stops it happening again on later updates, which would
+// refresh pages while people are using them. For another such move, change the marker's name.
+const REFRESH_MARKER = 'refreshed-2026-11-30'
+let replacingOldApp = false
+
 // ✅ Controlled activation — skip waiting on install only, then claim clients
 self.addEventListener('install', () => {
+  // An app is already active only when this is an update, not a first visit
+  replacingOldApp = Boolean(self.registration.active)
   self.skipWaiting()
 })
+
+const refreshOldPagesOnce = async () => {
+  if (await caches.has(REFRESH_MARKER)) return
+  await caches.open(REFRESH_MARKER)
+  if (!replacingOldApp) return
+  const pages = await self.clients.matchAll({ type: 'window' })
+  // Not awaited: a page being reloaded waits for this worker to finish activating
+  for (const page of pages) void page.navigate(page.url).catch(() => undefined)
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -33,11 +50,11 @@ self.addEventListener('activate', (event) => {
       caches.keys().then((keys) =>
         Promise.all(
           keys
-            .filter((key) => !['api-cache-v2'].includes(key))
+            .filter((key) => !['api-cache-v2', REFRESH_MARKER].includes(key))
             .map((key) => caches.delete(key))
         )
       ),
-    ])
+    ]).then(refreshOldPagesOnce)
   )
 })
 
