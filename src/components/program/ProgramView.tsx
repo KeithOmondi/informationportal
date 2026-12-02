@@ -90,31 +90,38 @@ export default function ProgramView({ onOpenBio, onOpenPresentation }: Props) {
   const day = data.days[active];
   const shown = filterSessions(day, { type, query });
   const narrowed = type !== "all" || query.trim() !== "";
+  const sessionCount = day.sessions.filter((s) => s.type !== "break").length;
   // A day of only breaks (arrival, checkout) is still shown; "no match" is for when a search or filter hides every session
   const anything = shown.length > 0 && (!narrowed || hasRealSessions(shown));
 
   return (
     <div className="w-full max-w-4xl">
-      {/* toolbar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {/* the day tabs and the filters stay in view while the day scrolls (on a screen wide enough to have its own scroll area) */}
+      <div className="bg-[#F7F8F6] pb-3 sm:sticky sm:top-0 sm:z-20">
         <DayTabs
           days={data.days}
           active={active}
+          today={data.now.date}
           onChange={(i) => {
             setDayChoice(i);
             setOpenId(null);
           }}
         />
+        <ProgramFilters query={query} onQuery={setQuery} type={type} onType={setType} />
       </div>
 
-      <ProgramFilters query={query} onQuery={setQuery} type={type} onType={setType} />
-
       {/* the day */}
-      <div className="mb-3.5 mt-5 border-l-[3px] border-[#B8973F] pl-3">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8A6D1F]">
-          Day {day.dayNumber} · {day.label}
+      <div className="mb-4 mt-3 flex items-end justify-between gap-3">
+        <div className="border-l-[3px] border-[#B8973F] pl-3">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8A6D1F]">
+            Day {day.dayNumber}
+            {day.date === data.now.date ? " · Today" : ""}
+          </div>
+          <h2 className="mt-0.5 font-serif text-[22px] font-bold leading-tight text-[#2F5D3A] sm:text-2xl">{day.label}</h2>
         </div>
-        <h2 className="mt-1 font-serif text-xl font-bold text-[#2F5D3A]">Conference programme</h2>
+        <span className="shrink-0 pb-0.5 text-xs font-medium text-[#6E7872]">
+          {sessionCount} session{sessionCount === 1 ? "" : "s"}
+        </span>
       </div>
 
       {anything ? (

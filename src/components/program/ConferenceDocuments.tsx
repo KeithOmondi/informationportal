@@ -128,32 +128,41 @@ export default function ConferenceDocuments({ pastEventsPath }: Props) {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-7xl flex-col overflow-hidden border-slate-200 bg-white shadow-sm sm:h-[calc(100vh-140px)] sm:rounded-[2.5rem] sm:border">
-      <header className="sticky top-0 z-50 shrink-0 border-b border-slate-100 bg-white p-4 sm:relative sm:p-8">
-        <div className="flex flex-col gap-6">
-          <div className="flex items-center gap-4">
-            <div className="h-10 w-1.5 rounded-full bg-[#355E3B]" />
-            <div className="flex-1">
-              <p className="text-[9px] font-black uppercase tracking-[0.3em] text-[#8A6D1F]">Republic of Kenya</p>
-              <h1 className="font-serif text-xl font-bold uppercase text-[#355E3B] sm:text-2xl">{eventTitle || "Conference Portal"}</h1>
-              {theme && <p className="mt-1 max-w-3xl text-xs italic leading-snug text-slate-600 sm:text-sm">Theme: {theme}</p>}
+      <header className="relative shrink-0 overflow-hidden bg-[#2F5D3A] text-white">
+        {/* a gold line on top and a soft glow: the banner has some depth without being busy */}
+        <div className="absolute inset-x-0 top-0 h-1 bg-[#B8973F]" aria-hidden="true" />
+        <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-white/[0.05]" aria-hidden="true" />
+        <div className="pointer-events-none absolute -bottom-24 right-40 size-56 rounded-full bg-[#B8973F]/[0.08]" aria-hidden="true" />
+
+        <div className="relative px-4 pb-4 pt-5 sm:px-8 sm:pb-6 sm:pt-8">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#E3C770]">Republic of Kenya</p>
+              <h1 className="mt-1.5 font-serif text-[22px] font-bold uppercase leading-tight text-white sm:text-3xl">{eventTitle || "Conference Portal"}</h1>
+              {theme && (
+                <p className="mt-2 max-w-3xl border-l-2 border-[#B8973F] pl-3 text-xs italic leading-snug text-white/85 sm:text-sm">
+                  <span className="line-clamp-3 sm:line-clamp-none">{theme}</span>
+                </p>
+              )}
             </div>
             <Link
               to={pastEventsPath}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-slate-500 hover:border-[#355E3B] hover:text-[#355E3B]"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-white transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
-              <History size={13} /> Past events
+              <History size={13} /> <span className="hidden sm:inline">Past events</span>
+              <span className="sm:hidden">Past</span>
             </Link>
           </div>
 
-          <div role="tablist" aria-label="Conference documents" className="flex w-full rounded-2xl bg-slate-100 p-1.5 shadow-inner sm:w-fit">
+          <div role="tablist" aria-label="Conference documents" className="mt-5 flex w-full rounded-2xl bg-black/20 p-1 sm:w-fit sm:p-1.5">
             {TABS.map((tab) => (
               <button
                 key={tab}
                 role="tab"
                 aria-selected={activeTab === tab}
                 onClick={() => showTab(tab)}
-                className={`flex-1 rounded-xl px-8 py-3 text-[10px] font-black uppercase transition-all duration-300 sm:flex-none ${
-                  activeTab === tab ? "bg-white text-[#355E3B] shadow-md" : "text-slate-500"
+                className={`flex-1 rounded-xl px-4 py-2.5 text-[10px] font-black uppercase tracking-wide transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:flex-none sm:px-8 sm:py-3 ${
+                  activeTab === tab ? "bg-white text-[#2F5D3A] shadow-md" : "text-white/80 hover:text-white"
                 }`}
               >
                 {tab}
@@ -163,7 +172,7 @@ export default function ConferenceDocuments({ pastEventsPath }: Props) {
         </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto bg-[#F7F8F6] p-4 sm:p-10">
+      <main className="flex-1 overflow-y-auto bg-[#F7F8F6] px-4 pb-8 pt-4 sm:p-10">
         {/* The tabs stay mounted (just hidden) so the programme keeps its place when you come back to it */}
         <div className={activeTab === "PROGRAM" ? "block" : "hidden"}>
           <div className="mx-auto flex max-w-4xl justify-center">
