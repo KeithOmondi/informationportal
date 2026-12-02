@@ -7,6 +7,7 @@ import { api } from "../../api/axios";
 interface PastEventRow {
   id: string;
   title: string;
+  theme?: string;
   endedAt: string;
   programs: number;
   bios: number;
@@ -26,7 +27,7 @@ interface Day {
   activities?: Activity[];
 }
 interface PastDetail {
-  event: { id: string; title: string; endedAt: string };
+  event: { id: string; title: string; theme?: string; endedAt: string };
   programs: { id: string; theme: string | null; targetAudience: string; schedule: Day[] }[];
   bios: { id: string; name: string; title: string; description: string; imageUrl: string }[];
   presentations: { id: string; title: string; fileType: string | null; url: string; createdAt: string }[];
@@ -79,6 +80,7 @@ export default function PastEvents() {
       </Link>
 
       <h1 className="mt-4 font-serif text-2xl font-bold uppercase text-[#355E3B]">{detail && openId ? detail.event.title : "Past events"}</h1>
+      {detail && openId && detail.event.theme && <p className="mt-1 text-sm italic text-slate-600">Theme: {detail.event.theme}</p>}
       {detail && openId && <p className="mt-1 text-xs text-slate-400">Moved to past events on {dateOf(detail.event.endedAt)}</p>}
 
       {error && <p className="mt-4 text-sm font-semibold text-red-600">{error}</p>}
@@ -95,6 +97,7 @@ export default function PastEvents() {
             >
               <div className="min-w-0 flex-1">
                 <h2 className="truncate font-serif text-base font-bold uppercase text-[#355E3B]">{e.title}</h2>
+                {e.theme && <p className="mt-0.5 truncate text-xs italic text-slate-500">{e.theme}</p>}
                 <p className="mt-1 text-xs text-slate-400">
                   {dateOf(e.endedAt)} · {e.programs} programme{e.programs === 1 ? "" : "s"}, {e.bios} bio{e.bios === 1 ? "" : "s"}, {e.presentations} presentation
                   {e.presentations === 1 ? "" : "s"}
