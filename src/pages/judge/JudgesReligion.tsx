@@ -3,8 +3,10 @@ import { useDispatch, useSelector } from "react-redux";
 import HTMLFlipBook from "react-pageflip";
 import {
   ChevronRight, X, Download, Loader2, FileText,
-  Film, Image as ImageIcon, Play, Lock, Clock, Users
+  Film, Image as ImageIcon, Play, Lock, Clock, Users, History
 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { useConferenceTitle } from "../../hooks/useConferenceTitle";
 import type { AppDispatch, RootState } from "../../store/store";
 import { fetchProgram } from "../../store/slices/programSlice";
 import type { AudienceRole, Activity, DaySchedule } from "../../store/slices/programSlice";
@@ -247,6 +249,7 @@ const JudgesReligion = () => {
   const { judges, loading: ceremonyLoading } = useSelector((state: RootState) => state.ceremony);
   const { items: presentations, loading: presLoading } = useSelector((state: RootState) => state.presentations);
 
+  const eventTitle = useConferenceTitle();
   const [activeTab, setActiveTab] = useState("PROGRAM");
   const [selectedJudge, setSelectedJudge] = useState<Judge | null>(null);
   const [bookSize, setBookSize] = useState({ width: 450, height: 630 });
@@ -338,12 +341,18 @@ const JudgesReligion = () => {
         <div className="flex flex-col gap-6">
           <div className="flex items-center gap-4">
             <div className="w-1.5 h-10 bg-[#355E3B] rounded-full" />
-            <div>
+            <div className="flex-1">
               <p className="text-[#C5A059] text-[9px] font-black uppercase tracking-[0.3em]">Republic of Kenya</p>
               <h1 className="text-[#355E3B] font-serif text-xl sm:text-2xl font-bold uppercase">
-                {program?.event_title || "Conference Portal"}
+                {eventTitle || program?.event_title || "Conference Portal"}
               </h1>
             </div>
+            <Link
+              to="/judge/past-events"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-slate-500 hover:border-[#355E3B] hover:text-[#355E3B]"
+            >
+              <History size={13} /> Past events
+            </Link>
           </div>
 
           <div className="flex bg-slate-100 p-1.5 rounded-2xl w-full sm:w-fit shadow-inner">

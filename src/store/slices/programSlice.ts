@@ -211,6 +211,10 @@ const programSlice = createSlice({
         state.program = null;
         state.allPrograms = null;
       })
+      // No program for this audience (e.g. the event was moved to past events): don't keep showing the old one
+      .addCase(fetchProgram.rejected, (state) => {
+        state.program = null;
+      })
       // --- Matchers ---
       .addMatcher(
         (action) => action.type.endsWith("/pending"),

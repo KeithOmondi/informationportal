@@ -226,6 +226,7 @@ const AdminCeremony = () => {
         </div>
       )}
 
+
       {/* HEADER */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end border-b border-slate-200 pb-6 gap-4">
         <div>

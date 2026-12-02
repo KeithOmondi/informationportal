@@ -39,6 +39,7 @@ import ForgotPassword from "../components/Login/ForgotPassword";
 import ResetPassword from "../components/Login/ResetPassword";
 import AdminViewDocs from "../pages/admin/AdminViewDocs";
 import ViewOnlyLibrary from "../components/viewonly/ViewOnlyLibrary";
+import PastEvents from "../pages/shared/PastEvents";
 
 export default function AppRoutes() {
   return (
@@ -92,6 +93,7 @@ export default function AppRoutes() {
         <Route path="gallery" element={<JudgeGallery />} />
         <Route path="utilities" element={<JudgeUtilities />} />
         <Route path="tickets" element={<JudgeTickets />} />
+        <Route path="past-events" element={<PastEvents />} />
 
         {/* Default redirect for /judge */}
         <Route index element={<Navigate to="dashboard" replace />} />
@@ -113,6 +115,7 @@ export default function AppRoutes() {
         <Route path="events" element={<DrEvents />} />
         <Route path="programme" element={<DrProgramme />} />
         <Route path="gallery" element={<DrGallery />} />
+        <Route path="past-events" element={<PastEvents />} />
 
         {/* Default redirect for /judge */}
         <Route index element={<Navigate to="dashboard" replace />} />
