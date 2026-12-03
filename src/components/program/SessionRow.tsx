@@ -64,10 +64,24 @@ interface CardProps {
   onOpenPresentation: (id: string) => void;
 }
 
+// A panel split into topics (several speakers sharing one "role") is laid out as the printed programme has it:
+// each topic once, with its discussants beside it. Returns null for any other list of speakers.
+function byTopic<T extends { role?: string | null }>(speakers: T[]): { topic: string; people: T[] }[] | null {
+  if (!speakers.every((p) => p.role)) return null;
+  const groups: { topic: string; people: T[] }[] = [];
+  for (const p of speakers) {
+    const last = groups[groups.length - 1];
+    if (last && last.topic === p.role) last.people.push(p);
+    else groups.push({ topic: p.role as string, people: [p] });
+  }
+  return groups.some((g) => g.people.length > 1) ? groups : null;
+}
+
 /** A session card. The header is a button, so Enter and Space expand it; one card is open at a time. */
 export function SessionCard({ session: s, isFirst, isLast, open, onToggle, onOpenBio, onOpenPresentation }: CardProps) {
   const badge = BADGE[s.type as Kind];
   const panelId = `session-${s.id}`;
+  const topics = byTopic(s.speakers);
   const bioId = s.speakers.find((p) => p.bioId)?.bioId ?? null;
   const hasDetail = !!(s.description || bioId || s.presentationId);
   const small =
@@ -115,7 +129,28 @@ export function SessionCard({ session: s, isFirst, isLast, open, onToggle, onOpe
             </span>
           )}
           {s.speakers.length > 0 &&
-            (s.speakers.some((p) => p.role) ? (
+            (topics ? (
+              <span role="table" aria-label="Topics and discussants" className="mt-3 block overflow-hidden rounded-lg border border-[#E4E7E2] bg-white">
+                {topics.map((g, i) => (
+                  <span key={`${g.topic}-${i}`} role="row" className="grid grid-cols-1 border-t border-[#E4E7E2] first:border-t-0 sm:grid-cols-2">
+                    <span role="cell" className="bg-[#F7F8F6] px-3 py-2.5 text-[13px] font-semibold leading-snug text-[#1F2A22] sm:border-r sm:border-[#E4E7E2]">
+                      {g.topic}
+                    </span>
+                    <span role="cell" className="block min-w-0 px-3 py-2.5">
+                      <span className="mb-1.5 block text-[10px] font-black uppercase tracking-[0.14em] text-[#2F5D3A]">Discussants</span>
+                      {g.people.map((p, j) => (
+                        <span key={`${p.name}-${j}`} className="flex items-center gap-2.5 py-1 text-[13px] text-[#1F2A22]">
+                          <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-[#E8F0EA] text-[10px] font-bold text-[#2F5D3A]">
+                            {p.initials}
+                          </span>
+                          <span className="min-w-0">{p.name}</span>
+                        </span>
+                      ))}
+                    </span>
+                  </span>
+                ))}
+              </span>
+            ) : s.speakers.some((p) => p.role) ? (
               // Speakers with offices: a table (Speaker | Office). Spans, not <table>, because this sits inside a button.
               <span role="table" aria-label="Speakers" className="mt-3 block overflow-hidden rounded-lg border border-[#E4E7E2] bg-white">
                 <span role="row" className="hidden grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-x-4 border-b border-[#B8973F]/40 bg-[#E8F0EA] px-3 py-1.5 sm:grid">
