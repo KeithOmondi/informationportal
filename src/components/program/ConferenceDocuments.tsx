@@ -1,4 +1,5 @@
-// "Conference Documents" for judges and deputy registrars: the PROGRAM, BIO and PRESENTATION tabs.
+// "Conference Documents" for judges and deputy registrars: the PROGRAM, BIO, PRESENTATION and
+// REFERENCE MATERIALS tabs.
 // The Program tab is the live agenda (ProgramView). "Speaker bios" and "Presentation" on a session switch to the
 // other tabs and point at the right card.
 
@@ -11,9 +12,10 @@ import type { AudienceRole } from "../../store/slices/programSlice";
 import { fetchCeremonyInfo, type Judge } from "../../store/slices/swearingPreferenceSlice";
 import { fetchPresentations, type Presentation } from "../../store/slices/presentationSlice";
 import { useConference } from "../../hooks/useConference";
+import { api } from "../../api/axios";
 import ProgramView from "./ProgramView";
 
-const TABS = ["PROGRAM", "BIO", "PRESENTATION"] as const;
+const TABS = ["PROGRAM", "BIO", "PRESENTATION", "REFERENCE MATERIALS"] as const;
 type Tab = (typeof TABS)[number];
 
 const formatName = (str: string) => {
@@ -34,6 +36,9 @@ const formatName = (str: string) => {
 
 const PresentationCard = ({ pres, highlight }: { pres: Presentation; highlight: boolean }) => {
   const isVideo = pres.fileType === "video";
+  // The file's own ending names it: a PDF is stored as an "image", which would mislead
+  const ext = pres.fileName?.includes(".") ? pres.fileName.split(".").pop()!.toUpperCase() : "";
+  const isImage = pres.fileType === "image" && ext !== "PDF";
   return (
     <div
       id={`pres-${pres._id}`}
@@ -43,7 +48,7 @@ const PresentationCard = ({ pres, highlight }: { pres: Presentation; highlight: 
     >
       <div className="flex items-start justify-between">
         <div className="rounded-2xl bg-[#355E3B]/5 p-3 text-[#355E3B]">
-          {isVideo ? <Film size={24} /> : pres.fileType === "image" ? <ImageIcon size={24} /> : <FileText size={24} />}
+          {isVideo ? <Film size={24} /> : isImage ? <ImageIcon size={24} /> : <FileText size={24} />}
         </div>
         <button
           onClick={() => window.open(pres.downloadUrl, "_blank")}
@@ -56,7 +61,7 @@ const PresentationCard = ({ pres, highlight }: { pres: Presentation; highlight: 
         <h3 className="line-clamp-2 font-serif text-base font-bold uppercase leading-tight text-slate-800">{pres.title}</h3>
       </div>
       <div className="flex items-center justify-between border-t border-slate-100 pt-3">
-        <span className="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-slate-500">{pres.fileType?.toUpperCase() || "DOCUMENT"}</span>
+        <span className="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-slate-500">{ext || (pres.fileType && pres.fileType !== "raw" ? pres.fileType.toUpperCase() : "DOCUMENT")}</span>
         <span className="text-[9px] text-slate-500">{new Date(pres.createdAt).toLocaleDateString("en-KE")}</span>
       </div>
     </div>
@@ -104,6 +109,20 @@ export default function ConferenceDocuments({ pastEventsPath }: Props) {
   // The bio or presentation a session pointed at: scrolled to and outlined in its tab
   const [focus, setFocus] = useState<{ bioId?: string; presentationId?: string }>({});
   const fetchedRef = useRef(false);
+  // null until loaded
+  const [references, setReferences] = useState<Presentation[] | null>(null);
+  const [referencesFailed, setReferencesFailed] = useState(false);
+
+  // Loaded each time the tab is opened, so material added during the event shows without signing in again
+  useEffect(() => {
+    if (activeTab !== "REFERENCE MATERIALS") return;
+    let live = true;
+    api
+      .get<Presentation[]>("/presentations/reference")
+      .then((res) => { if (live) { setReferences(res.data); setReferencesFailed(false); } })
+      .catch(() => { if (live) setReferencesFailed(true); });
+    return () => { live = false; };
+  }, [activeTab]);
 
   useEffect(() => {
     if (userRole === undefined || fetchedRef.current) return;
@@ -154,7 +173,7 @@ export default function ConferenceDocuments({ pastEventsPath }: Props) {
             </Link>
           </div>
 
-          <div role="tablist" aria-label="Conference documents" className="mt-5 flex w-full rounded-2xl bg-black/20 p-1 sm:w-fit sm:p-1.5">
+          <div role="tablist" aria-label="Conference documents" className="mt-5 grid w-full grid-cols-2 rounded-2xl bg-black/20 p-1 sm:flex sm:w-fit sm:flex-wrap sm:p-1.5">
             {TABS.map((tab) => (
               <button
                 key={tab}
@@ -236,6 +255,25 @@ export default function ConferenceDocuments({ pastEventsPath }: Props) {
             )}
           </div>
         </div>
+        {activeTab === "REFERENCE MATERIALS" && (
+          <div className="mx-auto max-w-6xl">
+            {references?.length ? (
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                {references.map((doc) => (
+                  <PresentationCard key={doc._id} pres={doc} highlight={false} />
+                ))}
+              </div>
+            ) : referencesFailed ? (
+              <div className="py-20 text-center text-slate-500">The reference materials could not be loaded. Please try again.</div>
+            ) : references ? (
+              <div className="py-20 text-center text-slate-500">No reference materials yet</div>
+            ) : (
+              <div className="flex justify-center py-20">
+                <Loader2 className="animate-spin text-[#355E3B]" size={32} />
+              </div>
+            )}
+          </div>
+        )}
       </main>
 
       <BioModal data={selectedJudge} onClose={() => setSelectedJudge(null)} />
