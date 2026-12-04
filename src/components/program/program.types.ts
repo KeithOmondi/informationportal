@@ -21,6 +21,7 @@ export interface AgendaSession {
   description: string | null;
   /** Who chairs the session */
   chair: string | null;
+  segment?: string | null;
   audience: "all" | "judge" | "dr";
   presentationId: string | null;
   speakers: AgendaSpeaker[];

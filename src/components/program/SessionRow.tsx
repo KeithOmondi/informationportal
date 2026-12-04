@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ChevronDown, Coffee, MapPin, Presentation, User } from "lucide-react";
 import type { AgendaSession, SessionType } from "./program.types";
+import { SegmentBanner } from "./SegmentBanner";
 
 type Kind = Exclude<SessionType, "break">;
 
@@ -38,8 +39,18 @@ function Row({ session, isFirst, isLast, children }: { session: AgendaSession; i
   );
 }
 
+function Segment({ title }: { title: string }) {
+  return (
+    <li className="pb-3 sm:pb-3.5">
+      <SegmentBanner title={title} />
+    </li>
+  );
+}
+
 export function BreakRow({ session, isFirst, isLast }: { session: AgendaSession; isFirst: boolean; isLast: boolean }) {
   return (
+    <>
+    {session.segment && <Segment title={session.segment} />}
     <Row session={session} isFirst={isFirst} isLast={isLast}>
       <div className="flex items-center gap-2 rounded-lg px-1 py-1.5 text-[13px] text-[#6E7872] sm:px-0 sm:pt-1">
         <span className="font-semibold tabular-nums text-[#5F6B63] sm:hidden">{session.start}</span>
@@ -51,6 +62,7 @@ export function BreakRow({ session, isFirst, isLast }: { session: AgendaSession;
         </span>
       </div>
     </Row>
+    </>
   );
 }
 
@@ -88,6 +100,8 @@ export function SessionCard({ session: s, isFirst, isLast, open, onToggle, onOpe
     "inline-flex items-center gap-1.5 rounded-lg border border-[#E4E7E2] bg-white px-3 py-2 text-xs font-semibold text-[#1F2A22] transition-colors hover:border-[#2F5D3A] hover:text-[#2F5D3A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2F5D3A]";
 
   return (
+    <>
+    {s.segment && <Segment title={s.segment} />}
     <Row session={s} isFirst={isFirst} isLast={isLast}>
       <article
         className={`relative overflow-hidden rounded-xl border shadow-[0_1px_2px_rgba(31,42,34,0.05)] transition-shadow before:absolute before:inset-y-0 before:left-0 before:w-1 hover:shadow-[0_6px_20px_rgba(31,42,34,0.09)] ${
@@ -208,5 +222,6 @@ export function SessionCard({ session: s, isFirst, isLast, open, onToggle, onOpe
         )}
       </article>
     </Row>
+    </>
   );
 }
