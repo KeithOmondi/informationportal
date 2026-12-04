@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { AxiosError } from "axios";
 import { ArrowLeft, ChevronRight, Download, FileText, Loader2 } from "lucide-react";
+import PhotoGrid, { type Photo } from "../../components/gallery/PhotoGrid";
 import { api } from "../../api/axios";
 
 interface PastEventRow {
@@ -12,6 +13,7 @@ interface PastEventRow {
   programs: number;
   bios: number;
   presentations: number;
+  photos?: number;
 }
 interface Activity {
   _id?: string;
@@ -31,12 +33,23 @@ interface PastDetail {
   programs: { id: string; theme: string | null; targetAudience: string; schedule: Day[] }[];
   bios: { id: string; name: string; title: string; description: string; imageUrl: string }[];
   presentations: { id: string; title: string; fileType: string | null; url: string; createdAt: string }[];
+  photos?: Photo[];
 }
 
-const TABS = ["PROGRAM", "BIO", "PRESENTATION"] as const;
+const TABS = ["PROGRAM", "BIO", "PRESENTATION", "PHOTOS"] as const;
+
+/** "2 bios, 40 photos": only what the event holds */
+const holds = (e: PastEventRow) =>
+  ([[e.programs, "programme"], [e.bios, "bio"], [e.presentations, "presentation"], [e.photos ?? 0, "photo"]] as const)
+    .filter(([n]) => n > 0)
+    .map(([n, word]) => `${n} ${word}${n === 1 ? "" : "s"}`)
+    .join(", ");
 const messageOf = (err: unknown, fallback: string) =>
   (err instanceof AxiosError ? (err.response?.data as { message?: string } | undefined)?.message : undefined) || fallback;
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString("en-KE", { day: "numeric", month: "long", year: "numeric" });
+
+// Through the server, which counts the download
+const downloadPhoto = (p: Photo) => window.open(`${import.meta.env.VITE_API_URL}/gallery/download/${p._id}`, "_blank");
 
 /** Events that are over: read-only, for judges, deputy registrars and the super admin. */
 export default function PastEvents() {
@@ -66,6 +79,8 @@ export default function PastEvents() {
     try {
       const res = await api.get<PastDetail>(`/conference/past/${id}`);
       setDetail(res.data);
+      // An event that kept only photos opens on them
+      if (res.data.photos?.length && !res.data.programs.length && !res.data.bios.length && !res.data.presentations.length) setTab("PHOTOS");
     } catch (err) {
       setError(messageOf(err, "Could not load this event"));
     } finally {
@@ -99,8 +114,7 @@ export default function PastEvents() {
                 <h2 className="truncate font-serif text-base font-bold uppercase text-[#355E3B]">{e.title}</h2>
                 {e.theme && <p className="mt-0.5 truncate text-xs italic text-slate-500">{e.theme}</p>}
                 <p className="mt-1 text-xs text-slate-400">
-                  {dateOf(e.endedAt)} · {e.programs} programme{e.programs === 1 ? "" : "s"}, {e.bios} bio{e.bios === 1 ? "" : "s"}, {e.presentations} presentation
-                  {e.presentations === 1 ? "" : "s"}
+                  {dateOf(e.endedAt)}{holds(e) && ` · ${holds(e)}`}
                 </p>
               </div>
               <ChevronRight size={16} className="shrink-0 text-slate-300" />
@@ -116,7 +130,7 @@ export default function PastEvents() {
               <button
                 key={t}
                 onClick={() => setTab(t)}
-                className={`flex-1 rounded-xl px-6 py-2.5 text-[10px] font-black uppercase transition-all sm:flex-none ${tab === t ? "bg-white text-[#355E3B] shadow-md" : "text-slate-500"}`}
+                className={`flex-1 rounded-xl px-2 sm:px-6 py-2.5 text-[10px] font-black uppercase transition-all sm:flex-none ${tab === t ? "bg-white text-[#355E3B] shadow-md" : "text-slate-500"}`}
               >
                 {t}
               </button>
@@ -171,6 +185,16 @@ export default function PastEvents() {
                   <p className="mt-4 whitespace-pre-line font-serif text-sm italic leading-relaxed text-slate-600">{b.description}</p>
                 </details>
               ))}
+            </div>
+          )}
+
+          {detail && tab === "PHOTOS" && (
+            <div className="mt-6">
+              {!detail.photos?.length ? (
+                <p className="py-12 text-center text-sm text-slate-400">No photos were kept for this event.</p>
+              ) : (
+                <PhotoGrid items={detail.photos} onDownload={downloadPhoto} />
+              )}
             </div>
           )}
 

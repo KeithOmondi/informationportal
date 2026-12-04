@@ -161,7 +161,7 @@ const Login: React.FC = () => {
 
           <div className="space-y-4">
             <h1 className="font-serif text-5xl font-bold uppercase leading-tight tracking-tight text-white">
-              Information <span style={{ color: GOLD }}>Portal</span>
+              High Court Information <span style={{ color: GOLD }}>Portal</span>
             </h1>
             <div className="flex items-center justify-center gap-3">
               <span className="h-px w-14 bg-white/25" />
