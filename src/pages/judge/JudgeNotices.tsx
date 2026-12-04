@@ -11,6 +11,7 @@ import {
 import debounce from "lodash/debounce";
 
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
+import ReadMarker from "../../components/shared/ReadMarker";
 import {
   fetchNotices,
   downloadNotice,
@@ -230,6 +231,7 @@ const JudgeNoticesPage = () => {
 
                 <div className="description-container mb-10 max-w-5xl">
                   {renderFormattedDescription(notice.description)}
+                  <ReadMarker noticeId={notice._id} readBy={notice.readBy} />
                 </div>
 
                 {/* FOOTER ACTION AREA */}

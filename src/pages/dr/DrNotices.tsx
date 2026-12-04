@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import debounce from "lodash/debounce";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
+import ReadMarker from "../../components/shared/ReadMarker";
 import {
   fetchNotices,
   downloadNotice,
@@ -309,6 +310,7 @@ const DrNotices = () => {
             <div className="p-8 overflow-y-auto flex-1">
               <div className="max-w-none">
                 {renderFormattedDescription(selectedNotice.description, true)}
+                <ReadMarker noticeId={selectedNotice._id} readBy={selectedNotice.readBy} />
               </div>
             </div>
 

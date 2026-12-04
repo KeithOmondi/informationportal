@@ -3,10 +3,10 @@
 // The Program tab is the live agenda (ProgramView). "Speaker bios" and "Presentation" on a session switch to the
 // other tabs and point at the right card.
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
-import { ChevronRight, Download, FileText, Film, History, Image as ImageIcon, Loader2, Play, X } from "lucide-react";
+import { ChevronRight, Download, Eye, FileText, Film, History, Image as ImageIcon, Loader2, Play, X } from "lucide-react";
 import type { AppDispatch, RootState } from "../../store/store";
 import type { AudienceRole } from "../../store/slices/programSlice";
 import { fetchCeremonyInfo, type Judge } from "../../store/slices/swearingPreferenceSlice";
@@ -14,6 +14,7 @@ import { fetchPresentations, type Presentation } from "../../store/slices/presen
 import { useConference } from "../../hooks/useConference";
 import { api } from "../../api/axios";
 import ProgramView from "./ProgramView";
+import DocumentViewer from "./DocumentViewer";
 
 const TABS = ["PROGRAM", "BIO", "PRESENTATION", "REFERENCE MATERIALS"] as const;
 type Tab = (typeof TABS)[number];
@@ -34,7 +35,7 @@ const formatName = (str: string) => {
     .join(" ");
 };
 
-const PresentationCard = ({ pres, highlight }: { pres: Presentation; highlight: boolean }) => {
+const PresentationCard = ({ pres, highlight, onView }: { pres: Presentation; highlight: boolean; onView: () => void }) => {
   const isVideo = pres.fileType === "video";
   // The file's own ending names it: a PDF is stored as an "image", which would mislead
   const ext = pres.fileName?.includes(".") ? pres.fileName.split(".").pop()!.toUpperCase() : "";
@@ -51,15 +52,19 @@ const PresentationCard = ({ pres, highlight }: { pres: Presentation; highlight: 
           {isVideo ? <Film size={24} /> : isImage ? <ImageIcon size={24} /> : <FileText size={24} />}
         </div>
         <button
+          type="button"
           onClick={() => window.open(pres.downloadUrl, "_blank")}
-          className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-[#8A6D1F] transition-colors hover:text-[#355E3B]"
+          className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-slate-500 transition-colors hover:text-[#355E3B]"
         >
-          {isVideo ? <>Watch <Play size={13} /></> : <>Download <Download size={13} /></>}
+          Download <Download size={13} />
         </button>
       </div>
-      <div className="flex-1">
+      <button type="button" onClick={onView} className="flex-1 text-left">
         <h3 className="line-clamp-2 font-serif text-base font-bold uppercase leading-tight text-slate-800">{pres.title}</h3>
-      </div>
+        <span className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#2F5D3A] px-4 py-2 text-[10px] font-black uppercase tracking-wider text-white">
+          {isVideo ? <><Play size={13} /> Watch</> : <><Eye size={13} /> View</>}
+        </span>
+      </button>
       <div className="flex items-center justify-between border-t border-slate-100 pt-3">
         <span className="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-slate-500">{ext || (pres.fileType && pres.fileType !== "raw" ? pres.fileType.toUpperCase() : "DOCUMENT")}</span>
         <span className="text-[9px] text-slate-500">{new Date(pres.createdAt).toLocaleDateString("en-KE")}</span>
@@ -106,6 +111,8 @@ export default function ConferenceDocuments({ pastEventsPath }: Props) {
 
   const [activeTab, setActiveTab] = useState<Tab>("PROGRAM");
   const [selectedJudge, setSelectedJudge] = useState<Judge | null>(null);
+  const [viewing, setViewing] = useState<Presentation | null>(null);
+  const closeViewer = useCallback(() => setViewing(null), []);
   // The bio or presentation a session pointed at: scrolled to and outlined in its tab
   const [focus, setFocus] = useState<{ bioId?: string; presentationId?: string }>({});
   const fetchedRef = useRef(false);
@@ -249,7 +256,7 @@ export default function ConferenceDocuments({ pastEventsPath }: Props) {
             ) : (
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 {presentations.map((pres) => (
-                  <PresentationCard key={pres._id} pres={pres} highlight={focus.presentationId === pres._id} />
+                  <PresentationCard key={pres._id} pres={pres} highlight={focus.presentationId === pres._id} onView={() => setViewing(pres)} />
                 ))}
               </div>
             )}
@@ -260,7 +267,7 @@ export default function ConferenceDocuments({ pastEventsPath }: Props) {
             {references?.length ? (
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 {references.map((doc) => (
-                  <PresentationCard key={doc._id} pres={doc} highlight={false} />
+                  <PresentationCard key={doc._id} pres={doc} highlight={false} onView={() => setViewing(doc)} />
                 ))}
               </div>
             ) : referencesFailed ? (
@@ -277,6 +284,12 @@ export default function ConferenceDocuments({ pastEventsPath }: Props) {
       </main>
 
       <BioModal data={selectedJudge} onClose={() => setSelectedJudge(null)} />
+      {viewing && (
+        <DocumentViewer
+          doc={{ title: viewing.title, url: viewing.fileUrl, downloadUrl: viewing.downloadUrl, fileName: viewing.fileName }}
+          onClose={closeViewer}
+        />
+      )}
     </div>
   );
 }
