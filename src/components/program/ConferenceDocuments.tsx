@@ -1,4 +1,4 @@
-// "Conference Documents" for judges and deputy registrars: the PROGRAM, BIO, PRESENTATION and
+// "Conference Documents" for judges and deputy registrars: the PROGRAM, BIO, PRESENTATIONS and
 // REFERENCE MATERIALS tabs.
 // The Program tab is the live agenda (ProgramView). "Speaker bios" and "Presentation" on a session switch to the
 // other tabs and point at the right card.
@@ -16,7 +16,7 @@ import { api } from "../../api/axios";
 import ProgramView from "./ProgramView";
 import DocumentViewer from "./DocumentViewer";
 
-const TABS = ["PROGRAM", "BIO", "PRESENTATION", "REFERENCE MATERIALS"] as const;
+const TABS = ["PROGRAM", "BIO", "PRESENTATIONS", "REFERENCE MATERIALS"] as const;
 type Tab = (typeof TABS)[number];
 
 const formatName = (str: string) => {
@@ -140,7 +140,7 @@ export default function ConferenceDocuments({ pastEventsPath }: Props) {
 
   // After the tab opens (and the lists have loaded), bring the card into view
   useEffect(() => {
-    const id = activeTab === "BIO" && focus.bioId ? `bio-${focus.bioId}` : activeTab === "PRESENTATION" && focus.presentationId ? `pres-${focus.presentationId}` : null;
+    const id = activeTab === "BIO" && focus.bioId ? `bio-${focus.bioId}` : activeTab === "PRESENTATIONS" && focus.presentationId ? `pres-${focus.presentationId}` : null;
     if (id) document.getElementById(id)?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [activeTab, focus, judges.length, presentations.length]);
 
@@ -208,7 +208,7 @@ export default function ConferenceDocuments({ pastEventsPath }: Props) {
                 setFocus({ bioId });
               }}
               onOpenPresentation={(presentationId) => {
-                setActiveTab("PRESENTATION");
+                setActiveTab("PRESENTATIONS");
                 setFocus({ presentationId });
               }}
             />
@@ -245,7 +245,7 @@ export default function ConferenceDocuments({ pastEventsPath }: Props) {
           </div>
         </div>
 
-        <div className={activeTab === "PRESENTATION" ? "block" : "hidden"}>
+        <div className={activeTab === "PRESENTATIONS" ? "block" : "hidden"}>
           <div className="mx-auto max-w-6xl">
             {showPresLoading ? (
               <div className="flex justify-center py-20">

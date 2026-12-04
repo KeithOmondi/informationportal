@@ -17,7 +17,7 @@ const messageOf = (err: unknown, fallback: string) =>
 interface Props {
   /** "Speaker bios": show this speaker in the BIO tab */
   onOpenBio: (bioId: string) => void;
-  /** "Presentation": show this presentation in the PRESENTATION tab */
+  /** "Presentation": show this presentation in the PRESENTATIONS tab */
   onOpenPresentation: (presentationId: string) => void;
 }
 

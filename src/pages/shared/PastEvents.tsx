@@ -36,7 +36,7 @@ interface PastDetail {
   photos?: Photo[];
 }
 
-const TABS = ["PROGRAM", "BIO", "PRESENTATION", "PHOTOS"] as const;
+const TABS = ["PROGRAM", "BIO", "PRESENTATIONS", "PHOTOS"] as const;
 
 /** "2 bios, 40 photos": only what the event holds */
 const holds = (e: PastEventRow) =>
@@ -125,7 +125,7 @@ export default function PastEvents() {
 
       {openId && (
         <div className="mt-6">
-          <div className="flex w-full rounded-2xl bg-slate-100 p-1.5 shadow-inner sm:w-fit">
+          <div className="grid w-full grid-cols-2 rounded-2xl bg-slate-100 p-1.5 shadow-inner sm:flex sm:w-fit">
             {TABS.map((t) => (
               <button
                 key={t}
@@ -198,7 +198,7 @@ export default function PastEvents() {
             </div>
           )}
 
-          {detail && tab === "PRESENTATION" && (
+          {detail && tab === "PRESENTATIONS" && (
             <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
               {detail.presentations.length === 0 && <p className="col-span-full py-12 text-center text-sm text-slate-400">No presentations were kept for this event.</p>}
               {detail.presentations.map((p) => (
