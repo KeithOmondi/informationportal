@@ -3,17 +3,25 @@
 //
 // A copy of this file is in the other app (client/src/jconference/components and admin/src/components/program).
 
-import { useState } from "react";
-import { parseBio, type BioPage } from "./bioText";
+import { useState, type ReactNode } from "react";
+import { parseBio, type BioBlock, type BioPage } from "./bioText";
 
-const inline = (text: string) =>
-  text.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <strong key={i} className="font-bold text-slate-900">{part}</strong> : part));
+// ***both***, **bold**, *italic* (a lone * with a space beside it is left as typed)
+const inline = (text: string): ReactNode[] =>
+  text.split(/(\*\*\*.+?\*\*\*|\*\*.+?\*\*|\*[^*\s](?:[^*]*[^*\s])?\*)/g).map((part, i) => {
+    if (i % 2 === 0) return part;
+    if (part.startsWith("***")) return <strong key={i} className="font-bold italic text-slate-900">{inline(part.slice(3, -3))}</strong>;
+    if (part.startsWith("**")) return <strong key={i} className="font-bold text-slate-900">{inline(part.slice(2, -2))}</strong>;
+    return <em key={i} className="italic">{inline(part.slice(1, -1))}</em>;
+  });
 
-function Formatted({ source }: { source: string }) {
+function Formatted({ blocks }: { blocks: BioBlock[] }) {
   return (
     <div className="space-y-3 text-sm leading-relaxed text-slate-700 [overflow-wrap:anywhere]">
-      {parseBio(source).map((block, i) => {
+      {blocks.map((block, i) => {
         if (block.kind === "heading") return <h4 key={i} className="pt-2 font-serif text-base font-bold text-[#1E4620]">{inline(block.text)}</h4>;
+        if (block.kind === "subheading") return <h5 key={i} className="pt-1 text-xs font-bold uppercase tracking-wide text-[#1E4620]">{inline(block.text)}</h5>;
+        if (block.kind === "box") return <div key={i} className="rounded-lg border-l-4 border-[#C5A059] bg-slate-100 px-3.5 py-3 text-[13px]"><Formatted blocks={block.blocks} /></div>;
         if (block.kind === "text") return <p key={i} className="whitespace-pre-line">{inline(block.text)}</p>;
         if (block.kind === "list") {
           return (
@@ -79,7 +87,7 @@ export default function BioReader({ description, pages, className = "", padding 
       {/* A new key starts each page at its top */}
       <div key={at} className={`min-h-0 flex-1 overflow-y-auto ${padding}`}>
         {paged && at > 0 && <h3 className="mb-3 font-serif text-lg font-bold text-[#1E4620]">{all[at]!.heading}</h3>}
-        <Formatted source={all[at]!.body} />
+        <Formatted blocks={parseBio(all[at]!.body)} />
       </div>
       {paged && (
         <div className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 px-4 py-2.5">
