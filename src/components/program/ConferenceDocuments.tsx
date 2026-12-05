@@ -73,7 +73,7 @@ const PresentationCard = ({ pres, highlight, onView }: { pres: Presentation; hig
   );
 };
 
-const BioModal = ({ data, onClose }: { data: Judge | null; onClose: () => void }) => {
+const BioModal = ({ data, onClose, onProfile }: { data: Judge | null; onClose: () => void; onProfile: (judge: Judge) => void }) => {
   if (!data) return null;
   return (
     <div className="fixed inset-0 z-[200] flex items-end justify-center bg-slate-900/95 p-0 backdrop-blur-md sm:items-center sm:p-4">
@@ -90,6 +90,12 @@ const BioModal = ({ data, onClose }: { data: Judge | null; onClose: () => void }
           </div>
         </div>
         <div className="flex-1 overflow-y-auto bg-white p-8">
+          {data.profileUrl && (
+            <button type="button" onClick={() => onProfile(data)}
+              className="mb-5 inline-flex items-center gap-2 rounded-xl bg-[#2F5D3A] px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-white">
+              <Eye size={14} /> Read full profile
+            </button>
+          )}
           <div className="whitespace-pre-line font-serif text-sm italic leading-relaxed text-slate-600 sm:text-base">{data.description}</div>
         </div>
       </div>
@@ -113,6 +119,8 @@ export default function ConferenceDocuments({ pastEventsPath }: Props) {
   const [selectedJudge, setSelectedJudge] = useState<Judge | null>(null);
   const [viewing, setViewing] = useState<Presentation | null>(null);
   const closeViewer = useCallback(() => setViewing(null), []);
+  const [profileOf, setProfileOf] = useState<Judge | null>(null);
+  const closeProfile = useCallback(() => setProfileOf(null), []);
   // The bio or presentation a session pointed at: scrolled to and outlined in its tab
   const [focus, setFocus] = useState<{ bioId?: string; presentationId?: string }>({});
   const fetchedRef = useRef(false);
@@ -283,7 +291,13 @@ export default function ConferenceDocuments({ pastEventsPath }: Props) {
         )}
       </main>
 
-      <BioModal data={selectedJudge} onClose={() => setSelectedJudge(null)} />
+      <BioModal data={selectedJudge} onClose={() => setSelectedJudge(null)} onProfile={setProfileOf} />
+      {profileOf?.profileUrl && (
+        <DocumentViewer
+          doc={{ title: `${formatName(profileOf.name)}: full profile`, url: profileOf.profileUrl, downloadUrl: profileOf.profileUrl.replace("/upload/", "/upload/fl_attachment/") }}
+          onClose={closeProfile}
+        />
+      )}
       {viewing && (
         <DocumentViewer
           doc={{ title: viewing.title, url: viewing.fileUrl, downloadUrl: viewing.downloadUrl, fileName: viewing.fileName }}
