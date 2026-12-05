@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import DocumentViewer from "../../components/program/DocumentViewer";
+import { useEffect, useState } from "react";
+import BioReader from "../../components/program/BioReader";
 import { Link, useLocation } from "react-router-dom";
 import { AxiosError } from "axios";
 import { ArrowLeft, ChevronRight, Download, FileText, Loader2 } from "lucide-react";
@@ -32,7 +32,7 @@ interface Day {
 interface PastDetail {
   event: { id: string; title: string; theme?: string; endedAt: string };
   programs: { id: string; theme: string | null; targetAudience: string; schedule: Day[] }[];
-  bios: { id: string; name: string; title: string; description: string; imageUrl: string; profileUrl?: string | null }[];
+  bios: { id: string; name: string; title: string; description: string; imageUrl: string; pages?: { heading: string; body: string }[] }[];
   presentations: { id: string; title: string; fileType: string | null; url: string; createdAt: string }[];
   photos?: Photo[];
 }
@@ -63,8 +63,6 @@ export default function PastEvents() {
   const [tab, setTab] = useState<(typeof TABS)[number]>("PROGRAM");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [profile, setProfile] = useState<{ title: string; url: string; downloadUrl: string } | null>(null);
-  const closeProfile = useCallback(() => setProfile(null), []);
 
   useEffect(() => {
     api
@@ -185,19 +183,11 @@ export default function PastEvents() {
                       <span className="block text-[9px] font-black uppercase text-[#C5A059]">{b.title}</span>
                     </span>
                   </summary>
-                  <p className="mt-4 whitespace-pre-line font-serif text-sm italic leading-relaxed text-slate-600">{b.description}</p>
-                  {b.profileUrl && (
-                    <button type="button" className="mt-3 rounded-lg bg-[#355E3B] px-4 py-2 text-xs font-bold text-white"
-                      onClick={() => setProfile({ title: `${b.name}: full profile`, url: b.profileUrl!, downloadUrl: b.profileUrl!.replace("/upload/", "/upload/fl_attachment/") })}>
-                      Read full profile
-                    </button>
-                  )}
+                  <BioReader description={b.description} pages={b.pages} className="mt-3" padding="py-3" />
                 </details>
               ))}
             </div>
           )}
-
-          {profile && <DocumentViewer doc={profile} onClose={closeProfile} />}
 
           {detail && tab === "PHOTOS" && (
             <div className="mt-6">

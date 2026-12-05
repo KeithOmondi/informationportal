@@ -20,8 +20,8 @@ export interface Judge {
   imageUrl: string;
   imagePublicId: string;
   targetAudience: UserRole[];
-  /** The full profile (PDF), when one was added */
-  profileUrl?: string | null;
+  /** Pages after the first one */
+  pages?: { heading: string; body: string }[];
 }
 
 export interface Presentation {
