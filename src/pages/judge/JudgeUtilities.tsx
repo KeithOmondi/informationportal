@@ -5,6 +5,8 @@ import { AxiosError } from "axios";
 import toast from "react-hot-toast";
 import { Check, Droplets, FileText, Loader2, Paperclip, Pencil, Send, Trash2, Wifi, X, Zap } from "lucide-react";
 import { api } from "../../api/axios";
+import BillMonthPicker from "../../components/BillMonthPicker";
+import { billMonthLabel, parseBillMonth } from "../../lib/billMonth";
 
 interface Bill {
   id: string;
@@ -85,7 +87,7 @@ export default function JudgeUtilities() {
   const [editing, setEditing] = useState<Bill | null>(null);
   const [type, setType] = useState("Electricity");
   const [amount, setAmount] = useState("");
-  const [month, setMonth] = useState(thisMonth());
+  const [month, setMonth] = useState(billMonthLabel(thisMonth()));
   const [file, setFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -109,7 +111,7 @@ export default function JudgeUtilities() {
     setEditing(null);
     setAmount("");
     setFile(null);
-    setMonth(thisMonth());
+    setMonth(billMonthLabel(thisMonth()));
     if (fileRef.current) fileRef.current.value = "";
   };
 
@@ -117,16 +119,18 @@ export default function JudgeUtilities() {
     setEditing(b);
     setType(b.utilityType);
     setAmount(String(b.amount));
-    const parsed = new Date(`1 ${b.billMonth}`);
-    if (!Number.isNaN(parsed.getTime())) {
-      setMonth(`${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}`);
-    }
+    // a bill the Registry recorded with no readable month has to be given one
+    setMonth(parseBillMonth(b.billMonth) ? b.billMonth : "");
     setFile(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!parseBillMonth(month)) {
+      toast.error("Choose the month, or months, the bill is for.");
+      return;
+    }
     const form = new FormData();
     form.append("amount", amount);
     form.append("bill_month", month);
@@ -221,10 +225,10 @@ export default function JudgeUtilities() {
                   Amount (KES)
                   <input className={input} inputMode="decimal" placeholder="e.g. 4,250.00" value={amount} onChange={(e) => setAmount(e.target.value)} required />
                 </label>
-                <label className={label}>
+                <div className={label}>
                   Bill is for (month)
-                  <input className={input} type="month" max={thisMonth()} value={month} onChange={(e) => setMonth(e.target.value)} required />
-                </label>
+                  <BillMonthPicker value={month} onChange={setMonth} max={thisMonth()} />
+                </div>
               </div>
 
               <div>
