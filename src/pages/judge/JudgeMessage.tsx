@@ -1,291 +1,224 @@
-import { useEffect, useState, useRef, useMemo } from "react";
+// What the Registry has sent: announcements to everyone in the audience, and messages written to this person.
+// It is read only. Opening a tab marks what is in it as read.
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import {
-  fetchAdminGroups,
-  fetchChatMessages,
+  fetchUserGroups,
+  fetchUserMessages,
+  markThreadAsRead,
   resetChatMessages,
-} from "../../store/slices/adminMessageSlice";
-import {
-  ShieldCheck,
-  UserCircle,
-  Scale,
-  Megaphone,
-  X,
-  CheckCheck,
-  Search,
-  ChevronLeft,
-  Lock,
-} from "lucide-react";
+} from "../../store/slices/userChatSlice";
+import { Megaphone, X, Loader2, Mail, Scale } from "lucide-react";
 
 type ChatTab = "broadcast" | "private";
+
+const TABS: { id: ChatTab; label: string; channel: string; empty: string; emptyHint: string }[] = [
+  {
+    id: "broadcast",
+    label: "Announcements",
+    channel: "global_broadcast",
+    empty: "No announcements yet",
+    emptyHint: "Circulars from the Registry for all judges will appear here.",
+  },
+  {
+    id: "private",
+    label: "For you",
+    channel: "admin_private",
+    empty: "Nothing sent to you yet",
+    emptyHint: "Messages the Registry writes to you personally will appear here.",
+  },
+];
 
 interface JudgeMessageProps {
   isOpen?: boolean;
   onClose?: () => void;
 }
 
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+
+const dayLabel = (iso: string) => {
+  const d = new Date(iso);
+  const now = new Date();
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(d, now)) return "Today";
+  if (sameDay(d, yesterday)) return "Yesterday";
+  return d.toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "long",
+    year: d.getFullYear() === now.getFullYear() ? undefined : "numeric",
+  });
+};
+
 const JudgeMessagePage = ({ isOpen = true, onClose }: JudgeMessageProps) => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
 
-  // Redux Selectors
-  const userId = useAppSelector((state) => state.auth.user?._id);
-  const { chatMessages, groups } = useAppSelector((state) => state.adminChat);
+  const { chatMessages, groups } = useAppSelector((state) => state.userChat);
 
-  // Local State
   const [activeTab, setActiveTab] = useState<ChatTab>("broadcast");
-  const [activeChatId, setActiveChatId] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  // The tab whose messages have arrived; until it is the open tab, the panel shows "Loading"
+  const [loadedTab, setLoadedTab] = useState<ChatTab | null>(null);
+  const loading = loadedTab !== activeTab;
+  const endRef = useRef<HTMLDivElement>(null);
 
-  // Tracking groups for polling logic
-  const groupsRef = useRef(groups);
-  useEffect(() => {
-    groupsRef.current = groups;
-  }, [groups]);
-
-  /**
-   * Closes the panel or navigates back
-   */
   const handleClose = () => {
-    setActiveChatId(null);
-    if (onClose) {
-      onClose();
-    } else {
-      navigate(-1);
-    }
+    if (onClose) onClose();
+    else navigate(-1);
   };
 
-  /* ================= DATA FETCHING & POLLING ================= */
+  const unread = (tab: ChatTab) => groups.find((g) => g._id === TABS.find((t) => t.id === tab)!.channel)?.unreadCount ?? 0;
+
+  /* Load the tab, and look for new messages every few seconds while the panel is open */
   useEffect(() => {
     if (!isOpen) return;
+    const params = activeTab === "broadcast" ? { isBroadcast: true } : {};
+    let cancelled = false;
 
-    // Initial Fetch
-    dispatch(fetchAdminGroups());
+    void dispatch(fetchUserGroups());
+    void dispatch(fetchUserMessages(params)).finally(() => {
+      if (!cancelled) setLoadedTab(activeTab);
+    });
 
     const interval = setInterval(() => {
-      dispatch(fetchAdminGroups());
-
-      if (activeChatId) {
-        if (activeTab === "broadcast") {
-          dispatch(fetchChatMessages({ isBroadcast: true }));
-        } else {
-          dispatch(fetchChatMessages({ receiverId: activeChatId }));
-        }
-      }
+      void dispatch(fetchUserGroups());
+      void dispatch(fetchUserMessages(params));
     }, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [dispatch, isOpen, activeTab]);
 
-    return () => clearInterval(interval);
-  }, [dispatch, isOpen, activeChatId, activeTab]);
-
-  /* ================= MARK AS READ LOGIC ================= */
+  /* What is on screen counts as read */
+  const waiting = unread(activeTab);
   useEffect(() => {
-    if (!activeChatId || !isOpen) return;
-    
-    // Logic for marking as read can be implemented here once the 
-    // markThreadAsRead thunk is available in adminChatSlice.
-  }, [activeChatId, isOpen]);
+    if (isOpen && !loading && waiting > 0) void dispatch(markThreadAsRead({ type: activeTab }));
+  }, [dispatch, isOpen, loading, waiting, activeTab]);
 
-  /* ================= MEMOIZED UI DATA ================= */
-  const filteredGroups = useMemo(
-    () =>
-      groups.filter((g) =>
-        g.name.toLowerCase().includes(searchQuery.toLowerCase())
-      ),
-    [groups, searchQuery]
-  );
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  const thread = useMemo(() => {
+    const out: ({ kind: "day"; label: string; key: string } | { kind: "msg"; msg: (typeof chatMessages)[number] })[] = [];
+    let last = "";
+    chatMessages.forEach((msg) => {
+      const label = dayLabel(msg.createdAt);
+      if (label !== last) {
+        out.push({ kind: "day", label, key: `d-${msg._id}` });
+        last = label;
+      }
+      out.push({ kind: "msg", msg });
+    });
+    return out;
   }, [chatMessages]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chatMessages]);
+
+  const tab = TABS.find((t) => t.id === activeTab)!;
 
   return (
     <div className="font-sans">
-      {/* OVERLAY BACKDROP */}
+      {/* backdrop */}
       <div
-        className={`fixed inset-0 bg-[#1a3a32]/40 backdrop-blur-[4px] z-[150] transition-opacity duration-500 ${
-          isOpen ? "opacity-100" : "opacity-0 pointer-events-none"
+        className={`fixed inset-0 z-[150] bg-[#1a3a32]/40 backdrop-blur-[4px] transition-opacity duration-300 ${
+          isOpen ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
         onClick={handleClose}
       />
 
-      {/* SIDE PANEL CONTAINER */}
+      {/* panel */}
       <div
-        className={`fixed top-0 right-0 h-full w-full sm:w-[480px] bg-white z-[160] shadow-2xl transform transition-transform duration-500 ease-in-out flex flex-col border-l border-[#c2a336]/20 ${
+        className={`fixed right-0 top-0 z-[160] flex h-full w-full transform flex-col bg-white shadow-2xl transition-transform duration-300 ease-in-out sm:w-[460px] ${
           isOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
-        {/* VIEW 1: MASTER LIST */}
-        <div className={`flex flex-col h-full transition-all duration-300 ${activeChatId ? "hidden" : "flex"}`}>
-          <header className="px-6 py-8 bg-[#1a3a32] text-white flex items-center justify-between shrink-0 relative overflow-hidden">
-            <div className="absolute top-0 right-0 p-2 opacity-10">
-              <Scale size={120} />
+        <header className="relative shrink-0 overflow-hidden bg-[#1a3a32] px-5 pb-4 pt-5 text-white">
+          <Scale size={110} className="pointer-events-none absolute -right-4 -top-3 text-white/[0.06]" />
+          <div className="relative flex items-start justify-between gap-3">
+            <div>
+              <h1 className="font-serif text-xl font-bold">Messages</h1>
+              <p className="mt-0.5 text-xs text-white/70">From the Office of the Registrar, High Court</p>
             </div>
-            <div className="flex items-center gap-4 z-10">
-              <div className="p-2 bg-[#c2a336] rounded-lg">
-                <Scale size={20} className="text-[#1a3a32]" />
-              </div>
-              <div>
-                <h1 className="text-lg font-serif font-bold tracking-tight uppercase">Judicial Briefings</h1>
-                <p className="text-[10px] font-black text-[#c2a336] tracking-[0.2em] uppercase">Principal Registry</p>
-              </div>
-            </div>
-            <button onClick={handleClose} className="p-2 hover:bg-white/10 rounded-full transition-colors z-10">
-              <X size={24} />
+            <button onClick={handleClose} aria-label="Close messages" className="rounded-full p-2 text-white/80 transition hover:bg-white/10 hover:text-white">
+              <X size={22} />
             </button>
-          </header>
-
-          <div className="p-5 bg-white border-b border-slate-100">
-            <div className="bg-slate-50 border border-slate-200 rounded-xl flex items-center px-4 py-3 transition-all focus-within:border-[#1a3a32] focus-within:bg-white">
-              <Search size={16} className="text-slate-400 mr-3" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search judicial records..."
-                className="bg-transparent text-xs w-full outline-none font-bold text-slate-700 placeholder:text-slate-400 uppercase tracking-wider"
-              />
-            </div>
           </div>
 
-          <div className="flex bg-white shrink-0 border-b border-slate-100 px-2">
-            {(["broadcast", "private"] as const).map((tab) => (
-              <button
-                key={tab}
-                onClick={() => {
-                  setActiveTab(tab);
-                  setActiveChatId(null);
-                  dispatch(resetChatMessages());
-                }}
-                className={`flex-1 font-serif py-5 text-[10px] font-black uppercase tracking-[0.2em] relative transition-all flex items-center justify-center gap-2 ${
-                  activeTab === tab ? "text-[#1a3a32]" : "text-slate-400 hover:text-slate-600"
-                }`}
-              >
-                {tab === "broadcast" ? "Official Gazette" : "Registry Core"}
-                {activeTab === tab && <div className="absolute bottom-0 left-0 right-0 h-1 bg-[#c2a336]" />}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex-1 overflow-y-auto custom-scrollbar bg-slate-50/30">
-            {filteredGroups.length > 0 ? (
-              filteredGroups.map((group) => (
-                <div
-                  key={group._id}
+          <div role="tablist" className="relative mt-4 grid grid-cols-2 gap-1 rounded-xl bg-black/20 p-1">
+            {TABS.map((t) => {
+              const count = unread(t.id);
+              const on = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  role="tab"
+                  aria-selected={on}
                   onClick={() => {
-                    setActiveChatId(group._id);
-                    dispatch(fetchChatMessages(
-                      activeTab === "broadcast" 
-                        ? { isBroadcast: true } 
-                        : { receiverId: group._id }
-                    ));
+                    if (t.id === activeTab) return;
+                    dispatch(resetChatMessages());
+                    setActiveTab(t.id);
                   }}
-                  className="flex items-center gap-4 px-6 py-6 cursor-pointer bg-white hover:bg-[#fcfcfc] border-b border-slate-100 transition-all group"
+                  className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                    on ? "bg-white text-[#1a3a32] shadow-sm" : "text-white/80 hover:bg-white/10"
+                  }`}
                 >
-                  <div className="w-12 h-12 rounded-xl bg-slate-50 flex items-center justify-center text-[#1a3a32] shrink-0 border border-slate-200 shadow-sm group-hover:border-[#c2a336]/40 transition-colors">
-                    {activeTab === "broadcast" ? <Megaphone size={20} className="text-[#c2a336]" /> : <UserCircle size={28} />}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex justify-between items-start mb-1">
-                      <h3 className="text-sm font-bold text-slate-900 truncate uppercase tracking-tight">{group.name}</h3>
-                      <div className="flex items-center gap-1 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
-                        <Lock size={8} className="text-[#c2a336]" />
-                        <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest">SECURE</span>
-                      </div>
-                    </div>
-                    <p className="text-[12px] text-slate-500 font-medium truncate italic font-serif">
-                      {group.description || "Official Judicial Correspondence"}
-                    </p>
-                  </div>
+                  {t.id === "broadcast" ? <Megaphone size={15} /> : <Mail size={15} />}
+                  {t.label}
+                  {count > 0 && (
+                    <span className="min-w-[20px] rounded-full bg-red-500 px-1.5 py-0.5 text-center text-[11px] font-bold leading-none text-white">
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </header>
+
+        <div className="flex-1 overflow-y-auto bg-[#f7f8f6] px-4 py-5">
+          {loading && chatMessages.length === 0 ? (
+            <div className="flex h-full items-center justify-center text-slate-400">
+              <Loader2 size={20} className="mr-2 animate-spin" /> Loading
+            </div>
+          ) : chatMessages.length === 0 ? (
+            <div className="flex h-full flex-col items-center justify-center px-8 text-center">
+              <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-white text-slate-300 shadow-sm ring-1 ring-slate-200/70">
+                {activeTab === "broadcast" ? <Megaphone size={24} /> : <Mail size={24} />}
+              </span>
+              <p className="text-sm font-semibold text-slate-600">{tab.empty}</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-400">{tab.emptyHint}</p>
+            </div>
+          ) : (
+            thread.map((item) =>
+              item.kind === "day" ? (
+                <div key={item.key} className="my-4 flex justify-center">
+                  <span className="rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-slate-500 shadow-sm ring-1 ring-slate-200/70">
+                    {item.label}
+                  </span>
                 </div>
-              ))
-            ) : (
-              <div className="h-full flex flex-col items-center justify-center text-slate-300 p-10 text-center">
-                <ShieldCheck size={40} className="mb-4 opacity-20" />
-                <p className="text-[10px] font-black uppercase tracking-[0.3em] opacity-40">Registry Vault Empty</p>
-              </div>
-            )}
-          </div>
+              ) : (
+                <article key={item.msg._id} className="mb-3 max-w-[92%] rounded-2xl rounded-tl-md border border-slate-200/70 bg-white px-4 py-3 shadow-sm">
+                  <p className="mb-1 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#8a6b2c]">
+                    {item.msg.isBroadcast ? <Megaphone size={12} /> : <Mail size={12} />}
+                    {item.msg.isBroadcast ? "Announcement" : "Registry"}
+                  </p>
+                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">{item.msg.text}</p>
+                  <p className="mt-1.5 text-right text-[11px] text-slate-400">
+                    {new Date(item.msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  </p>
+                </article>
+              ),
+            )
+          )}
+          <div ref={endRef} />
         </div>
 
-        {/* VIEW 2: ACTIVE CONVERSATION */}
-        <div className={`flex flex-col h-full bg-[#fdfdfd] relative ${activeChatId ? "flex" : "hidden"}`}>
-          <header className="px-5 py-5 bg-white flex items-center gap-4 z-10 border-b border-slate-100 shadow-sm shrink-0">
-            <button
-              onClick={() => {
-                setActiveChatId(null);
-                dispatch(resetChatMessages());
-              }}
-              className="p-2 hover:bg-slate-50 rounded-lg text-slate-400 hover:text-[#1a3a32] transition-all"
-            >
-              <ChevronLeft size={24} />
-            </button>
-            <div className="w-10 h-10 rounded-lg bg-[#1a3a32] text-[#c2a336] flex items-center justify-center shadow-lg">
-              <ShieldCheck size={20} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <h2 className="text-sm font-bold text-[#1a3a32] truncate uppercase tracking-tight leading-none mb-1">
-                {groups.find((g) => g._id === activeChatId)?.name || "Judicial Thread"}
-              </h2>
-              <div className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
-                <span className="text-[9px] text-emerald-600 font-black uppercase tracking-[0.1em]">Authenticated Registry Channel</span>
-              </div>
-            </div>
-          </header>
-
-          <div className="flex-1 overflow-y-auto p-6 space-y-6 z-10 custom-scrollbar bg-slate-50/20">
-            {chatMessages.length > 0 ? (
-              chatMessages.map((msg) => {
-                const senderId = typeof msg.sender === "string" ? msg.sender : msg.sender?._id;
-                const isOutgoing = senderId === userId;
-
-                return (
-                  <div key={msg._id} className={`flex ${isOutgoing ? "justify-end" : "justify-start animate-in slide-in-from-bottom-1"}`}>
-                    <div className={`relative max-w-[85%] px-5 py-3 rounded-2xl shadow-sm text-[13px] font-medium leading-relaxed border ${
-                        isOutgoing ? "bg-[#1a3a32] text-white rounded-tr-none border-[#122923]" : "bg-white text-slate-800 rounded-tl-none border-slate-100"
-                    }`}>
-                      {activeTab === "broadcast" && !isOutgoing && (
-                        <p className="text-[8px] font-black text-[#c2a336] uppercase tracking-[0.2em] mb-1">Official Notice</p>
-                      )}
-                      <p className="whitespace-pre-wrap">{msg.text}</p>
-                      <div className="flex items-center justify-end gap-2 mt-2 pt-1 border-t border-white/10">
-                        <span className={`text-[9px] font-bold uppercase ${isOutgoing ? "text-[#c2a336]/60" : "text-slate-400"}`}>
-                          {new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                        </span>
-                        {isOutgoing && (
-                          <CheckCheck size={14} className={msg.readBy.length > 0 ? "text-[#c2a336]" : "text-white/20"} />
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
-            ) : (
-              <div className="h-full flex flex-col items-center justify-center opacity-40">
-                <Lock size={32} className="text-slate-200 mb-2" />
-                <p className="text-[9px] font-black uppercase tracking-[0.3em] text-slate-400">End-to-End Encryption Sealed</p>
-              </div>
-            )}
-            <div ref={messagesEndRef} />
-          </div>
-
-          <footer className="p-6 bg-white border-t border-slate-100 flex flex-col items-center gap-3">
-            <div className="flex items-center gap-2 px-4 py-1.5 bg-[#1a3a32]/5 rounded-full border border-[#1a3a32]/10">
-              <Lock size={12} className="text-[#1a3a32]" />
-              <span className="text-[10px] font-black text-[#1a3a32] uppercase tracking-tighter">All messages relayed are end-to-end encrypted</span>
-            </div>
-            <p className="text-[9px] text-slate-400 italic text-center font-serif px-10 leading-relaxed">Kindly contact the ORHC for any assistance</p>
-          </footer>
-        </div>
+        <footer className="shrink-0 border-t border-slate-100 bg-white px-5 py-3 text-center text-xs text-slate-500">
+          You cannot reply here. For help, please contact the Office of the Registrar.
+        </footer>
       </div>
-
-      <style>{`
-        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: #c2a336; border-radius: 10px; }
-        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-      `}</style>
     </div>
   );
 };
