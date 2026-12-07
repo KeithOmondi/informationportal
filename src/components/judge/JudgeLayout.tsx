@@ -1,27 +1,29 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Outlet } from 'react-router-dom';
 import JudgeHeader from './JudgeHeader';
 import JudgeSidebar from './JudgeSidebar';
+import JudgeTabBar from './JudgeTabBar';
 import TutorialPopup from './TutorialPopup';
+import { useViewDocs } from '../viewonly/useViewDocs';
+import { useNewTickets } from './useNewTickets';
 
 interface JudgeLayoutProps {
   children?: ReactNode;
 }
 
 const JudgeLayout = ({ children }: JudgeLayoutProps) => {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-
-  const toggleSidebar = () => setIsSidebarOpen((prev) => !prev);
+  // Counted once here for both menus
+  const { docs: viewDocs } = useViewDocs();
+  const newViewDocs = (viewDocs ?? []).filter((d) => d.isNew).length;
+  const newTickets = useNewTickets();
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#FDFDFD]">
+    // dvh, so the bottom tabs are not pushed under a phone browser's own bar
+    <div className="flex h-[100dvh] overflow-hidden bg-[#FDFDFD]">
       {/* The welcome tutorial itself shows on the login page; here it opens from the menu ("Tutorial") */}
       <TutorialPopup placement="app" />
-      {/* 1. SIDEBAR 
-          Controlled via FAB in Header. 
-          On Desktop (lg), it stays fixed/sticky on the left.
-      */}
-      <JudgeSidebar isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
+      {/* 1. SIDEBAR (desktop only; smaller screens use the tabs at the bottom) */}
+      <JudgeSidebar newViewDocs={newViewDocs} newTickets={newTickets} />
 
       {/* 2. RIGHT SIDE WRAPPER 
           This container holds the Header and Main Content.
@@ -33,7 +35,7 @@ const JudgeLayout = ({ children }: JudgeLayoutProps) => {
             High z-index to stay above main content.
         */}
         <div className="sticky top-0 z-[90] shrink-0">
-          <JudgeHeader toggleSidebar={toggleSidebar} />
+          <JudgeHeader />
         </div>
 
         {/* 4. SCROLLABLE MAIN CONTENT 
@@ -49,13 +51,10 @@ const JudgeLayout = ({ children }: JudgeLayoutProps) => {
               {children || <Outlet />}
             </section>
           </div>
-          
-          {/* OPTIONAL: Mobile Bottom Spacer 
-              Ensures content isn't hidden behind the FAB (Floating Action Button) 
-              when scrolling to the absolute bottom.
-          */}
-          <div className="h-24 lg:hidden" aria-hidden="true" />
         </main>
+
+        {/* 5. BOTTOM TABS (phones and tablets) */}
+        <JudgeTabBar newViewDocs={newViewDocs} newTickets={newTickets} />
       </div>
     </div>
   );

@@ -14,9 +14,6 @@ import {
   Plane,
   type LucideIcon 
 } from "lucide-react";
-import { useViewDocs } from "../viewonly/useViewDocs";
-import { useEffect, useState } from "react";
-import { api } from "../../api/axios";
 import { useAppDispatch } from "../../store/hooks";
 import { logoutUser } from "../../store/slices/adminAuthSlice";
 import { OPEN_TUTORIAL_EVENT } from "./TutorialPopup";
@@ -25,23 +22,21 @@ interface NavItemProps {
   icon: LucideIcon;
   label: string;
   to: string;
-  onClick?: () => void;
   badge?: number;
 }
 
 interface JudgeSidebarProps {
-  isOpen: boolean;
-  setIsOpen: (open: boolean) => void;
+  newViewDocs: number;
+  newTickets: number;
 }
 
-const NavItem = ({ icon: Icon, label, to, onClick, badge }: NavItemProps) => {
+const NavItem = ({ icon: Icon, label, to, badge }: NavItemProps) => {
   const location = useLocation();
   const active = location.pathname === to;
 
   return (
     <Link
       to={to}
-      onClick={onClick}
       className={`flex items-center gap-3 px-6 py-3.5 cursor-pointer transition-all duration-300 group ${
         active
           ? "bg-[#355E3B]/5 border-r-[4px] border-[#C5A059] text-[#355E3B]"
@@ -72,20 +67,9 @@ const SectionTitle = ({ children }: { children: string }) => (
   </div>
 );
 
-const JudgeSidebar = ({ isOpen, setIsOpen }: JudgeSidebarProps) => {
+const JudgeSidebar = ({ newViewDocs, newTickets }: JudgeSidebarProps) => {
   const dispatch = useAppDispatch();
-  const { docs: viewDocs } = useViewDocs();
-  const newViewDocs = (viewDocs ?? []).filter((d) => d.isNew).length;
   const navigate = useNavigate();
-  const [newTickets, setNewTickets] = useState(0);
-  const { pathname } = useLocation();
-  useEffect(() => {
-    let live = true;
-    api.get("/my-tickets").then(({ data }) => {
-      if (live) setNewTickets((data.data ?? []).filter((t: { opened: boolean }) => !t.opened).length);
-    }).catch(() => {});
-    return () => { live = false; };
-  }, [pathname]);
 
   /* ===========================
       UPDATED LOGOUT HANDLER
@@ -94,34 +78,16 @@ const JudgeSidebar = ({ isOpen, setIsOpen }: JudgeSidebarProps) => {
     try {
       // Pass 'false' for the allDevices argument as per your new Slice definition
       await dispatch(logoutUser(false)).unwrap();
-      setIsOpen(false);
       navigate("/login");
     } catch {
       // The slice's .addMatcher clears state locally even on server error
-      setIsOpen(false);
       navigate("/login");
     }
   };
 
   return (
-    <>
-      {/* 🌑 MOBILE OVERLAY */}
-      {isOpen && (
-        <div 
-          className="fixed inset-0 bg-[#0F172A]/40 z-[110] lg:hidden backdrop-blur-sm transition-opacity duration-300"
-          onClick={() => setIsOpen(false)}
-        />
-      )}
+      <aside className="hidden lg:flex sticky top-[73px] left-0 z-[120] w-64 shrink-0 flex-col border-r border-slate-200 bg-white h-[calc(100vh-73px)]">
 
-      {/* 🏛️ MAIN SIDEBAR ASIDE */}
-      <aside className={`
-        fixed lg:sticky top-0 lg:top-[73px] left-0 z-[120]
-        w-[280px] lg:w-64 bg-white h-[100dvh] lg:h-[calc(100vh-73px)]
-        border-r border-slate-200 flex flex-col
-        transition-all duration-300 ease-in-out
-        ${isOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full lg:translate-x-0 lg:shadow-none"}
-      `}>
-        
         {/* TOP STATUS: Judicial Registry Branding */}
         <div className="p-6 border-b border-slate-50">
           <div className="flex items-center gap-2.5">
@@ -139,26 +105,26 @@ const JudgeSidebar = ({ isOpen, setIsOpen }: JudgeSidebarProps) => {
           
           <SectionTitle>Conference</SectionTitle>
           <nav className="space-y-0.5 mb-7">
-            <NavItem icon={LayoutDashboard} label="Dashboard" to="/judge/dashboard" onClick={() => setIsOpen(false)} />
-            <NavItem icon={BookOpen} label="Conference Information" to="/judge/information" onClick={() => setIsOpen(false)} />
-            <NavItem icon={Users} label="Conference Documents" to="/judge/documents" onClick={() => setIsOpen(false)} />
+            <NavItem icon={LayoutDashboard} label="Dashboard" to="/judge/dashboard" />
+            <NavItem icon={BookOpen} label="Conference Information" to="/judge/information" />
+            <NavItem icon={Users} label="Conference Documents" to="/judge/documents" />
           </nav>
 
           <SectionTitle>Communications</SectionTitle>
           <nav className="space-y-0.5 mb-7">
-            <NavItem icon={Lock} label="Confidential Correspondence" to="/judge/view-documents" badge={newViewDocs} onClick={() => setIsOpen(false)} />
-            <NavItem icon={BellRing} label="Notice Board" to="/judge/notices" onClick={() => setIsOpen(false)} />
-            <NavItem icon={Calendar} label="Events" to="/judge/events" onClick={() => setIsOpen(false)} />
-            <NavItem icon={ImageIcon} label="Gallery" to="/judge/gallery" onClick={() => setIsOpen(false)} />
+            <NavItem icon={Lock} label="Confidential Correspondence" to="/judge/view-documents" badge={newViewDocs} />
+            <NavItem icon={BellRing} label="Notice Board" to="/judge/notices" />
+            <NavItem icon={Calendar} label="Events" to="/judge/events" />
+            <NavItem icon={ImageIcon} label="Gallery" to="/judge/gallery" />
           </nav>
 
           <SectionTitle>Judges Support</SectionTitle>
           <nav className="space-y-0.5 pb-4">
-            <NavItem icon={Plane} label="My Air Tickets" to="/judge/tickets" badge={newTickets} onClick={() => setIsOpen(false)} />
-            <NavItem icon={Zap} label="My Utilities" to="/judge/utilities" onClick={() => setIsOpen(false)} />
+            <NavItem icon={Plane} label="My Air Tickets" to="/judge/tickets" badge={newTickets} />
+            <NavItem icon={Zap} label="My Utilities" to="/judge/utilities" />
             <button
               type="button"
-              onClick={() => { setIsOpen(false); window.dispatchEvent(new Event(OPEN_TUTORIAL_EVENT)); }}
+              onClick={() => window.dispatchEvent(new Event(OPEN_TUTORIAL_EVENT))}
               className="flex w-full items-center gap-3 px-6 py-3.5 text-left text-slate-500 transition-all duration-300 hover:bg-slate-50 hover:text-[#355E3B] group"
             >
               <PlayCircle size={18} strokeWidth={2} className="text-slate-400 group-hover:text-[#355E3B]" />
@@ -185,7 +151,6 @@ const JudgeSidebar = ({ isOpen, setIsOpen }: JudgeSidebarProps) => {
           </div>
         </div>
       </aside>
-    </>
   );
 };
 

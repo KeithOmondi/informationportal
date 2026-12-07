@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { 
   Bell, BellOff, ChevronDown, Loader2, 
-  LogOut, User as UserIcon, MessageSquare, Menu,
+  LogOut, User as UserIcon, MessageSquare,
   ShieldCheck, Scale
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
@@ -12,11 +12,7 @@ import toast from "react-hot-toast";
 import { fetchProfile } from "../../store/slices/adminUserSlice";
 import { logoutUser } from "../../store/slices/adminAuthSlice";
 
-interface JudgeHeaderProps {
-  toggleSidebar: () => void;
-}
-
-const JudgeHeader = ({ toggleSidebar }: JudgeHeaderProps) => {
+const JudgeHeader = () => {
   const dispatch = useAppDispatch();
   const dropdownRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -229,15 +225,6 @@ const JudgeHeader = ({ toggleSidebar }: JudgeHeaderProps) => {
           </div>
         </div>
       </header>
-
-      {/* Mobile Floating Toggle */}
-      <button 
-        onClick={toggleSidebar}
-        className="lg:hidden fixed bottom-6 right-6 z-[150] w-14 h-14 bg-[#355E3B] text-white rounded-full shadow-2xl flex items-center justify-center hover:scale-105 active:scale-95 transition-all border-4 border-white/20"
-        aria-label="Toggle Menu"
-      >
-        <Menu size={24} />
-      </button>
 
       <JudgeMessagePage isOpen={isMsgPanelOpen} onClose={() => setIsMsgPanelOpen(false)} />
     </>
