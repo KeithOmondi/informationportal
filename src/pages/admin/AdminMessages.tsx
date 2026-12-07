@@ -36,6 +36,7 @@ import {
   fetchActiveConversations,
 } from "../../store/slices/adminUserSlice";
 import { getSocket } from "../../services/socket";
+import { api } from "../../api/axios";
 
 // --- TYPES ---
 interface User {
@@ -70,6 +71,17 @@ interface SendMessagePayload {
 
 const MAX_TEXT = 5000;
 
+/** The last message of a conversation, for the list */
+interface Preview {
+  text: string | null;
+  hasImage: boolean;
+  fromMe?: boolean;
+  createdAt: string;
+  audience?: MessageAudience;
+}
+
+const previewText = (p: Preview) => (p.text ? p.text.replace(/\s+/g, " ").trim() : p.hasImage ? "Photo" : "");
+
 const AUDIENCES: { value: MessageAudience; label: string; hint: string }[] = [
   { value: "ALL", label: "Everyone", hint: "Judges and deputy registrars" },
   { value: "JUDGES", label: "Judges", hint: "Judges only" },
@@ -103,6 +115,17 @@ const dayLabel = (iso: string) => {
   if (sameDay(d, now)) return "Today";
   if (sameDay(d, yesterday)) return "Yesterday";
   return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "long", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+};
+
+/** Today: the time. Yesterday: "Yesterday". Otherwise the date. */
+const listTime = (iso: string) => {
+  const d = new Date(iso);
+  const now = new Date();
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(d, now)) return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (sameDay(d, yesterday)) return "Yesterday";
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 };
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -146,10 +169,28 @@ const AdminMessages: React.FC = () => {
       },
   );
 
+  // The last message of each conversation, and of the announcements
+  const [previews, setPreviews] = useState<Record<string, Preview>>({});
+  const [lastAnnouncement, setLastAnnouncement] = useState<Preview | null>(null);
+
+  const loadPreviews = useCallback(async () => {
+    try {
+      const { data } = await api.get("/chat/admin/conversations");
+      const next: Record<string, Preview> = {};
+      for (const c of data?.data?.conversations ?? []) next[c.userId] = c;
+      setPreviews(next);
+      setLastAnnouncement(data?.data?.broadcast ?? null);
+    } catch {
+      // the list still works without previews
+    }
+  }, []);
+
   useEffect(() => {
     dispatch(fetchUsers());
     dispatch(fetchActiveConversations());
-  }, [dispatch]);
+    const t = setTimeout(() => void loadPreviews(), 0);
+    return () => clearTimeout(t);
+  }, [dispatch, loadPreviews]);
 
   const availableCohorts = useMemo(() => {
     const cohorts = allUsers
@@ -176,9 +217,14 @@ const AdminMessages: React.FC = () => {
         user.name.toLowerCase().includes(q) || user.pj.toLowerCase().includes(q);
       const matchesCohort = selectedCohort === "all" || user.cohort === selectedCohort;
       if (searching) return matchesSearch && matchesCohort;
-      return activeConversationIds.includes(user._id) && matchesCohort;
+      return (activeConversationIds.includes(user._id) || Boolean(previews[user._id])) && matchesCohort;
+    }).sort((a, b) => {
+      // newest conversation first; people without a message yet go last
+      const at = previews[a._id] ? new Date(previews[a._id]!.createdAt).getTime() : 0;
+      const bt = previews[b._id] ? new Date(previews[b._id]!.createdAt).getTime() : 0;
+      return bt - at;
     });
-  }, [allUsers, searchQuery, searching, activeConversationIds, selectedCohort]);
+  }, [allUsers, searchQuery, searching, activeConversationIds, selectedCohort, previews]);
 
   const showAnnouncements = !searching && selectedCohort === "all";
   const announcements: BroadcastEntry = {
@@ -217,6 +263,7 @@ const AdminMessages: React.FC = () => {
     if (!socket) return;
 
     const handleNewMessage = (msg: Message) => {
+      void loadPreviews();
       const sId = typeof msg.sender === "string" ? msg.sender : msg.sender?._id;
       const rId =
         typeof msg.receiver === "string" ? msg.receiver : msg.receiver?._id;
@@ -237,7 +284,7 @@ const AdminMessages: React.FC = () => {
       socket.off("message:new", handleNewMessage);
       socket.off("message:broadcast", handleNewMessage);
     };
-  }, [selectedChat, dispatch]);
+  }, [selectedChat, dispatch, loadPreviews]);
 
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -286,6 +333,7 @@ const AdminMessages: React.FC = () => {
         if (!selectedChat.isBroadcast)
           dispatch(addToActiveConversations(selectedChat.id));
         setInputText("");
+        void loadPreviews();
       } catch (err) {
         toast.error(typeof err === "string" ? err : "The message could not be sent.");
       }
@@ -343,6 +391,7 @@ const AdminMessages: React.FC = () => {
         if (user) setSelectedChat({ id: user._id, name: user.name });
       }
 
+      void loadPreviews();
       toast.success(
         isGlobalBroadcast
           ? "Announcement sent."
@@ -437,9 +486,16 @@ const AdminMessages: React.FC = () => {
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#c2a336]/20 text-[#8a6b2c]">
                 <Megaphone size={19} />
               </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-bold text-slate-800">Announcements</span>
-                <span className="block truncate text-xs text-slate-500">To judges and deputy registrars</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="truncate text-sm font-bold text-slate-800">Announcements</span>
+                  {lastAnnouncement && <span className="shrink-0 text-[11px] text-slate-400">{listTime(lastAnnouncement.createdAt)}</span>}
+                </span>
+                <span className="block truncate text-xs text-slate-500">
+                  {lastAnnouncement
+                    ? `To ${audienceName(lastAnnouncement.audience).toLowerCase()}: ${previewText(lastAnnouncement)}`
+                    : "To judges and deputy registrars"}
+                </span>
               </span>
             </button>
           )}
@@ -463,11 +519,17 @@ const AdminMessages: React.FC = () => {
                 >
                   {initials(item.name)}
                 </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-bold text-slate-800">{item.name}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-sm font-bold text-slate-800">{item.name}</span>
+                    {!searching && previews[item._id] && (
+                      <span className="shrink-0 text-[11px] text-slate-400">{listTime(previews[item._id]!.createdAt)}</span>
+                    )}
+                  </span>
                   <span className="block truncate text-xs text-slate-500">
-                    {item.pj ? `${pjText(item.pj)} · ` : ""}
-                    {roleName(item.role)}
+                    {!searching && previews[item._id]
+                      ? `${previews[item._id]!.fromMe ? "You: " : ""}${previewText(previews[item._id]!)}`
+                      : `${item.pj ? `${pjText(item.pj)} · ` : ""}${roleName(item.role)}`}
                   </span>
                 </span>
               </button>
