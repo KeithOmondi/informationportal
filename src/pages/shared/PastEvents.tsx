@@ -32,7 +32,7 @@ interface Day {
 interface PastDetail {
   event: { id: string; title: string; theme?: string; endedAt: string };
   programs: { id: string; theme: string | null; targetAudience: string; schedule: Day[] }[];
-  bios: { id: string; name: string; title: string; description: string; imageUrl: string; pages?: { heading: string; body: string }[] }[];
+  bios: { id: string; name: string; title: string; organization?: string; description: string; imageUrl: string; pages?: { heading: string; body: string }[] }[];
   presentations: { id: string; title: string; fileType: string | null; url: string; createdAt: string }[];
   photos?: Photo[];
 }
@@ -181,6 +181,7 @@ export default function PastEvents() {
                     <span className="min-w-0">
                       <span className="block truncate font-serif text-sm font-bold text-[#355E3B]">{b.name}</span>
                       <span className="block text-[9px] font-black uppercase text-[#C5A059]">{b.title}</span>
+                      {b.organization && <span className="block text-[11px] text-slate-500">{b.organization}</span>}
                     </span>
                   </summary>
                   <BioReader description={b.description} pages={b.pages} className="mt-3" padding="py-3" />

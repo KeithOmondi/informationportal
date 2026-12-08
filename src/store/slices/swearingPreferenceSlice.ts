@@ -16,6 +16,8 @@ export interface Judge {
   _id: string;
   name: string;
   title: string;
+  /** Where the speaker works (optional) */
+  organization?: string;
   description: string;
   imageUrl: string;
   imagePublicId: string;
