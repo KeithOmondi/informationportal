@@ -14,6 +14,8 @@ export interface IGallery {
   resourceType: "image" | "video";
   targetAudience: AudienceRole;
   downloadCount: number;
+  /** The day of the event (1 = first day); empty when not for a particular day */
+  eventDay?: number | null;
   uploadedBy?: {
     _id: string;
     name: string;

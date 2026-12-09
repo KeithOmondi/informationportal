@@ -15,6 +15,7 @@ const JudgeGallery = () => {
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<MediaTypeFilter>("all");
+  const [day, setDay] = useState<number | "all">("all");
 
   // Fresh on opening, every minute after, and on coming back to the tab
   useEffect(() => {
@@ -30,9 +31,10 @@ const JudgeGallery = () => {
 
   const q = search.trim().toLowerCase();
   const found = useMemo(
-    () => items.filter((i) => (filter === "all" || i.resourceType === filter) && (i.description || "").toLowerCase().includes(q)),
-    [items, filter, q],
+    () => items.filter((i) => (filter === "all" || i.resourceType === filter) && (day === "all" || i.eventDay === day) && (i.description || "").toLowerCase().includes(q)),
+    [items, filter, day, q],
   );
+  const days = useMemo(() => [...new Set(items.map((i) => i.eventDay).filter((d): d is number => !!d))].sort((a, b) => a - b), [items]);
   const videos = items.some((i) => i.resourceType === "video");
 
   const download = (item: IGallery) => {
@@ -61,6 +63,16 @@ const JudgeGallery = () => {
                 <button key={key} type="button" onClick={() => setFilter(key)}
                   className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${filter === key ? "bg-[#1E4620] text-white" : "text-slate-500"}`}>
                   {text}
+                </button>
+              ))}
+            </div>
+          )}
+          {days.length > 0 && (
+            <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
+              {(["all", ...days] as const).map((d) => (
+                <button key={d} type="button" onClick={() => setDay(d)}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${day === d ? "bg-[#1E4620] text-white" : "text-slate-500"}`}>
+                  {d === "all" ? "All days" : `Day ${d}`}
                 </button>
               ))}
             </div>

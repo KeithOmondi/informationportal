@@ -88,7 +88,6 @@ const BioModal = ({ data, onClose }: { data: Judge | null; onClose: () => void }
           <div className="absolute bottom-0 left-0 w-full p-8">
             <h3 className="font-serif text-2xl font-bold text-white">{formatName(data.name)}</h3>
             <p className="text-[10px] font-black uppercase tracking-widest text-[#C5A059]">{data.title}</p>
-            {data.organization && <p className="mt-1 text-xs text-white/85">{data.organization}</p>}
           </div>
         </div>
         <BioReader
@@ -243,7 +242,6 @@ export default function ConferenceDocuments({ pastEventsPath }: Props) {
                   <div className="min-w-0 flex-1">
                     <h3 className="truncate font-serif text-[14px] font-bold text-[#355E3B]">{formatName(judge.name)}</h3>
                     <p className="mt-0.5 text-[9px] font-black uppercase text-[#8A6D1F]">{judge.title}</p>
-                    {judge.organization && <p className="mt-0.5 text-[11px] text-slate-500">{judge.organization}</p>}
                   </div>
                   <ChevronRight size={16} className="text-slate-300 group-hover:text-[#355E3B]" />
                 </div>

@@ -233,13 +233,22 @@ export default function JudgeUtilities() {
 
               <div>
                 <span className={label}>
-                  Copy of the bill {editing ? "(leave empty to keep the current one)" : "(PDF or photo, recommended)"}
+                  Copy of the bill {editing ? "(leave empty to keep the current one)" : "(PDF only, recommended)"}
                 </span>
                 <label className={`mt-1 flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed px-4 py-5 text-center text-sm hover:border-[#1E4620] ${file ? "border-[#1E4620] bg-[#1E4620]/5 text-[#1E4620]" : "border-slate-200 bg-slate-50 text-slate-500"}`}>
                   <Paperclip size={18} />
                   <span className="max-w-full break-all">{file ? file.name : "Tap to attach the bill"}</span>
-                  <input ref={fileRef} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="hidden"
-                    onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                  <input ref={fileRef} type="file" accept="application/pdf" className="hidden"
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0] ?? null;
+                      if (picked && picked.type !== "application/pdf") {
+                        toast.error("Please attach the bill as a PDF file.");
+                        e.target.value = "";
+                        setFile(null);
+                        return;
+                      }
+                      setFile(picked);
+                    }} />
                 </label>
               </div>
 

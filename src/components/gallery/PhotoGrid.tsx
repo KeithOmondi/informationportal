@@ -13,8 +13,14 @@ export interface Photo {
   url: string;
   description?: string;
   resourceType: "image" | "video";
+  /** The day of the event it belongs to (1 = first day) */
+  eventDay?: number | null;
   createdAt: string;
 }
+
+/** Photos of a day go under "Day 1", "Day 2" ...; the others under their caption. */
+const byDay = (p: Photo) => (p.eventDay ? `Day ${p.eventDay}` : albumOf(p));
+const dayNumber = (name: string) => /^Day (\d+)$/.exec(name)?.[1];
 
 const sized = (url: string, transform: string) => url.replace("/upload/", `/upload/${transform}/`);
 const thumb = (p: Photo) =>
@@ -34,7 +40,7 @@ interface Props<T extends Photo> {
   onSelect?: (ids: string[], on: boolean) => void;
 }
 
-export default function PhotoGrid<T extends Photo>({ items, groupBy = albumOf, badge, onDownload, selected, onSelect }: Props<T>) {
+export default function PhotoGrid<T extends Photo>({ items, groupBy = byDay, badge, onDownload, selected, onSelect }: Props<T>) {
   const [open, setOpen] = useState<string | null>(null);
 
   const albums = useMemo(() => {
@@ -45,7 +51,9 @@ export default function PhotoGrid<T extends Photo>({ items, groupBy = albumOf, b
       if (!map.has(key)) map.set(key, { name, items: [] });
       map.get(key)!.items.push(item);
     }
-    return [...map.values()];
+    // The days come first, in order; the rest keep their order
+    const rank = (name: string) => Number(dayNumber(name) ?? Infinity);
+    return [...map.values()].sort((a, b) => (rank(a.name) === rank(b.name) ? 0 : rank(a.name) < rank(b.name) ? -1 : 1));
   }, [items, groupBy]);
 
   // The arrows follow the order on the page
