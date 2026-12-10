@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   BellRing, BookOpen, Calendar, CalendarDays, Grid2x2, Home, Image as ImageIcon, Lock, LogOut,
-  Plane, PlayCircle, X, Zap, type LucideIcon,
+  Plane, PlayCircle, Truck, X, Zap, type LucideIcon,
 } from "lucide-react";
 import { useAppDispatch } from "../../store/hooks";
 import { logoutUser } from "../../store/slices/adminAuthSlice";
@@ -30,6 +30,7 @@ const MORE: Item[] = [
   { to: "/judge/gallery", label: "Gallery", icon: ImageIcon },
   { to: "/judge/tickets", label: "Air Tickets", icon: Plane },
   { to: "/judge/utilities", label: "Utilities", icon: Zap },
+  { to: "/judge/moving", label: "My Transfer", icon: Truck },
 ];
 
 const Badge = ({ count }: { count: number }) =>

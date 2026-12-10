@@ -12,6 +12,7 @@ import {
   Lock,
   PlayCircle,
   Plane,
+  Truck,
   type LucideIcon 
 } from "lucide-react";
 import { useAppDispatch } from "../../store/hooks";
@@ -122,6 +123,7 @@ const JudgeSidebar = ({ newViewDocs, newTickets }: JudgeSidebarProps) => {
           <nav className="space-y-0.5 pb-4">
             <NavItem icon={Plane} label="My Air Tickets" to="/judge/tickets" badge={newTickets} />
             <NavItem icon={Zap} label="My Utilities" to="/judge/utilities" />
+            <NavItem icon={Truck} label="My Transfer" to="/judge/moving" />
             <button
               type="button"
               onClick={() => window.dispatchEvent(new Event(OPEN_TUTORIAL_EVENT))}

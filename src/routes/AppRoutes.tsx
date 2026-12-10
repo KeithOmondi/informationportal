@@ -24,6 +24,7 @@ import AdminGallery from "../pages/admin/AdminGallary";
 import JudgeGallery from "../pages/judge/JudgesGallary";
 import JudgeMessagePage from "../pages/judge/JudgeMessage";
 import JudgeUtilities from "../pages/judge/JudgeUtilities";
+import JudgeMoving from "../pages/judge/JudgeMoving";
 import JudgeTickets from "../pages/judge/JudgeTickets";
 import DrLayout from "../components/dr/DrLayout";
 import DrDashboard from "../pages/dr/DrDashboard";
@@ -92,6 +93,7 @@ export default function AppRoutes() {
         <Route path="view-documents" element={<ViewOnlyLibrary />} />
         <Route path="gallery" element={<JudgeGallery />} />
         <Route path="utilities" element={<JudgeUtilities />} />
+        <Route path="moving" element={<JudgeMoving />} />
         <Route path="tickets" element={<JudgeTickets />} />
         <Route path="past-events" element={<PastEvents />} />
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
   UserCircle,
@@ -30,6 +30,7 @@ const Login: React.FC = () => {
 
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const { user, loading, isInitialized, requiresPasswordChange } =
     useAppSelector((state: RootState) => state.auth);
@@ -52,13 +53,16 @@ const Login: React.FC = () => {
         dr: "/dr/dashboard",
       };
 
-      const targetPath = routes[user.role] || "/unauthorized";
+      // A link that sent them to the login page (such as the one in the movers email) brings them back to that page
+      const from = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from;
+      const wanted = from?.pathname && from.pathname.startsWith(`/${user.role}/`) ? `${from.pathname}${from.search ?? ""}` : null;
+      const targetPath = wanted || routes[user.role] || "/unauthorized";
 
       if (window.location.pathname !== targetPath) {
         navigate(targetPath, { replace: true });
       }
     }
-  }, [user, isInitialized, requiresPasswordChange, navigate]);
+  }, [user, isInitialized, requiresPasswordChange, navigate, location.state]);
 
   /* ===========================
       2. MODE SWITCHING LOGIC
