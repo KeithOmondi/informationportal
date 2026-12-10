@@ -208,11 +208,15 @@ export default function JudgeUtilities() {
               <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Type of bill">
                 {listing.types.map((t) => {
                   const Icon = TYPE_ICON[t] ?? FileText;
-                  const on = type === t;
+                  // Internet bills are not taken for now: shown, but cannot be chosen
+                  const off = t === "Internet";
+                  const on = type === t && !off;
                   return (
-                    <button key={t} type="button" role="radio" aria-checked={on} disabled={!!editing} onClick={() => setType(t)}
+                    <button key={t} type="button" role="radio" aria-checked={on} disabled={!!editing || off} onClick={() => setType(t)}
+                      title={off ? "Not available at the moment" : undefined}
                       className={`flex flex-col items-center gap-1.5 rounded-xl border py-3 text-xs font-semibold disabled:cursor-not-allowed ${
-                        on ? "border-[#1E4620] bg-[#1E4620] text-white" : "border-slate-200 text-slate-500 hover:border-[#1E4620] disabled:opacity-40"
+                        off ? "border-slate-200 bg-slate-100 text-slate-400 opacity-60"
+                          : on ? "border-[#1E4620] bg-[#1E4620] text-white" : "border-slate-200 text-slate-500 hover:border-[#1E4620] disabled:opacity-40"
                       }`}>
                       <Icon size={18} /> {t}
                     </button>
@@ -220,7 +224,7 @@ export default function JudgeUtilities() {
                 })}
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-4">
                 <label className={label}>
                   Amount (KES)
                   <input className={input} inputMode="decimal" placeholder="e.g. 4,250.00" value={amount} onChange={(e) => setAmount(e.target.value)} required />
