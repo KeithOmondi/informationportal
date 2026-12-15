@@ -17,6 +17,7 @@ import { clientsClaim } from 'workbox-core'
 import { precacheAndRoute } from 'workbox-precaching'
 import { registerRoute } from 'workbox-routing'
 import { NetworkFirst, NetworkOnly } from 'workbox-strategies'
+import { API_CACHE, isConfidential, mayKeep } from './lib/apiCache'
 import { replayPendingRequests } from './lib/syncManager'
 
 // One time only (30/11/2026, the move to a new server): pages still running the old app are refreshed, so
@@ -50,7 +51,7 @@ self.addEventListener('activate', (event) => {
       caches.keys().then((keys) =>
         Promise.all(
           keys
-            .filter((key) => !['api-cache-v2', REFRESH_MARKER].includes(key))
+            .filter((key) => ![API_CACHE, REFRESH_MARKER].includes(key))
             .map((key) => caches.delete(key))
         )
       ),
@@ -69,17 +70,26 @@ registerRoute(
   new NetworkOnly()
 )
 
+// Confidential Correspondence — always the network, never a saved copy (this must stay above the route below)
+registerRoute(
+  ({ url }) =>
+    url.href.startsWith(import.meta.env.VITE_API_URL) &&
+    isConfidential(url.pathname),
+  new NetworkOnly()
+)
+
 // ✅ All other API routes — NetworkFirst with cache fallback
 registerRoute(
   ({ url }) =>
     url.href.startsWith(import.meta.env.VITE_API_URL) &&
     !url.pathname.includes('/auth/'),
   new NetworkFirst({
-    cacheName: 'api-cache-v2',
+    cacheName: API_CACHE,
     networkTimeoutSeconds: 10,
     plugins: [
       {
         cacheKeyWillBeUsed: async ({ request }) => request.url,
+        cacheWillUpdate: async ({ response }) => (mayKeep(response) ? response : null),
       },
     ],
   })

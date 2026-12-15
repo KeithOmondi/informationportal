@@ -4,6 +4,7 @@ import {
   type ActionReducerMapBuilder,
 } from "@reduxjs/toolkit";
 import { api } from "../../api/axios";
+import { clearSavedReplies } from "../../lib/apiCache";
 import axios, { AxiosError } from "axios";
 
 /* ===========================
@@ -65,6 +66,8 @@ export const loginUser = createAsyncThunk<AuthResponse, { pj?: string; email?: s
       const res = await api.post("/auth/login", credentials, {
         withCredentials: true,
       });
+      // Someone else may have used this device before
+      await clearSavedReplies();
       return res.data;
     } catch (err) {
       if (err instanceof AxiosError) {
@@ -114,6 +117,7 @@ export const setupPassword = createAsyncThunk<AuthResponse, { userId: string; ne
       const res = await api.patch("/auth/setup-password", data, {
         withCredentials: true,
       });
+      await clearSavedReplies();
       return res.data;
     } catch (err) {
       if (err instanceof AxiosError) {
@@ -136,6 +140,8 @@ export const refreshUser = createAsyncThunk<AuthResponse, void, { rejectValue: s
       return res.data;
     } catch (err) {
       if (err instanceof AxiosError) {
+        // The server says the session is over (not just a lost connection)
+        if (err.response?.status === 401) await clearSavedReplies();
         return rejectWithValue(err.response?.data?.message || "NO_SESSION");
       }
       return rejectWithValue("An unknown error occurred.");
@@ -152,6 +158,8 @@ export const logoutUser = createAsyncThunk<boolean, boolean | undefined, { rejec
       return true;
     } catch {
       return rejectWithValue("Local session cleared.");
+    } finally {
+      await clearSavedReplies();
     }
   }
 );

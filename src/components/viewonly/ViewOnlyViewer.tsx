@@ -1,13 +1,15 @@
 // A reading window for a view-only document.
 //
 // The pages arrive from the server as pictures with the reader's name already stamped across them, and are
-// painted onto canvases here (there is no <img> to save, and no file to download). While it is open the window
-// also blocks the usual ways of copying: right-click, drag, print, save, copy, and it hides the page whenever
-// the browser window loses focus (which is what happens when a snipping tool starts).
+// painted onto canvases here (there is no <img> to save, and no file to download). Right-click, drag, print, save
+// and copy do nothing while it is open. The pages and the title are covered whenever the window loses focus or
+// is put away, until the reader chooses to continue, so they do not stay in view or in the list of open apps.
 //
-// A website cannot stop a phone photo or a screen recording. The stamp on every page is what makes a leak traceable.
+// A website cannot block a screenshot, a screen recording or a phone photo, and this one does not try to. The
+// stamp on every page is what makes a leak traceable.
 
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Loader2, Lock, X } from "lucide-react";
 import { api } from "../../api/axios";
 
@@ -20,6 +22,7 @@ export interface ViewDoc {
 
 const GREEN = "#1B3A2A";
 const GOLD = "#C9A24A";
+const NEUTRAL_TITLE = "Confidential document";
 
 /** One page: fetched as a picture, painted onto a canvas. */
 const PageCanvas = ({ docId, pageNo, active }: { docId: string; pageNo: number; active: boolean }) => {
@@ -99,8 +102,7 @@ const PageCanvas = ({ docId, pageNo, active }: { docId: string; pageNo: number; 
 };
 
 const ViewOnlyViewer = ({ doc, onClose }: { doc: ViewDoc; onClose: () => void }) => {
-  const [paused, setPaused] = useState(false);
-  const [flash, setFlash] = useState(false);
+  const [paused, setPaused] = useState(() => document.hidden);
 
   // Printing prints nothing but a notice
   useEffect(() => {
@@ -110,43 +112,37 @@ const ViewOnlyViewer = ({ doc, onClose }: { doc: ViewDoc; onClose: () => void })
     return () => style.remove();
   }, []);
 
+  // The browser tab never shows which document is open
   useEffect(() => {
-    const hide = () => setPaused(true);
+    const before = document.title;
+    document.title = NEUTRAL_TITLE;
+    return () => {
+      document.title = before;
+    };
+  }, []);
+
+  useEffect(() => {
+    // Drawn at once: a browser that is putting the page away may not come back to finish it
+    const hide = () => flushSync(() => setPaused(true));
     const onVisibility = () => document.hidden && hide();
 
     const onKey = (e: KeyboardEvent) => {
-      const k = e.key.toLowerCase();
       if (e.key === "Escape") return onClose();
-      if (e.key === "PrintScreen" || k === "printscreen") {
-        navigator.clipboard?.writeText?.("").catch(() => undefined);
-        setFlash(true);
-        setTimeout(() => setFlash(false), 1800);
-        e.preventDefault();
-        return;
-      }
-      // save, print, copy, select all, view source, developer tools
-      if ((e.ctrlKey || e.metaKey) && ["s", "p", "c", "a", "u", "x"].includes(k)) e.preventDefault();
-      if (e.key === "F12" || ((e.ctrlKey || e.metaKey) && e.shiftKey && ["i", "j", "c", "s"].includes(k))) e.preventDefault();
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === "PrintScreen") {
-        navigator.clipboard?.writeText?.("").catch(() => undefined);
-        setFlash(true);
-        setTimeout(() => setFlash(false), 1800);
-      }
+      // save, print, copy, select all, cut
+      if ((e.ctrlKey || e.metaKey) && ["s", "p", "c", "a", "x"].includes(e.key.toLowerCase())) e.preventDefault();
     };
 
     window.addEventListener("blur", hide);
+    window.addEventListener("pagehide", hide);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("keydown", onKey, true);
-    window.addEventListener("keyup", onKeyUp, true);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("blur", hide);
+      window.removeEventListener("pagehide", hide);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("keyup", onKeyUp, true);
       document.body.style.overflow = prevOverflow;
     };
   }, [onClose]);
@@ -156,7 +152,7 @@ const ViewOnlyViewer = ({ doc, onClose }: { doc: ViewDoc; onClose: () => void })
 
   return (
     <div
-      className="fixed inset-0 z-[300] flex flex-col bg-slate-900/95 select-none"
+      className="fixed inset-0 z-[300] flex flex-col bg-slate-900 select-none"
       style={{ WebkitTouchCallout: "none", userSelect: "none" }}
       onContextMenu={block}
       onDragStart={block}
@@ -166,9 +162,9 @@ const ViewOnlyViewer = ({ doc, onClose }: { doc: ViewDoc; onClose: () => void })
       {/* Top bar */}
       <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3 text-white md:px-8" style={{ background: GREEN }}>
         <div className="min-w-0">
-          <p className="truncate font-serif text-base font-bold md:text-lg">{doc.title}</p>
+          <p className="truncate font-serif text-base font-bold md:text-lg">{paused ? NEUTRAL_TITLE : doc.title}</p>
           <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest" style={{ color: GOLD }}>
-            <Lock size={11} /> View only · {doc.pageCount} page{doc.pageCount !== 1 ? "s" : ""}
+            <Lock size={11} /> View only{!paused && ` · ${doc.pageCount} page${doc.pageCount !== 1 ? "s" : ""}`}
           </p>
         </div>
         <button onClick={onClose} className="rounded-lg bg-white/10 p-2 transition hover:bg-white/20" aria-label="Close">
@@ -176,36 +172,30 @@ const ViewOnlyViewer = ({ doc, onClose }: { doc: ViewDoc; onClose: () => void })
         </button>
       </div>
 
-      {/* Pages */}
-      <div className="relative flex-1 overflow-y-auto px-3 py-6 md:px-8" onContextMenu={block}>
-        <div className="space-y-5" style={{ pointerEvents: paused ? "none" : "auto", filter: paused || flash ? "blur(28px)" : "none", transition: "filter 120ms" }}>
-          {pages.map((n) => (
-            <PageCanvas key={n} docId={doc.id} pageNo={n} active={!paused} />
-          ))}
-          <p className="pb-6 text-center text-[10px] font-bold uppercase tracking-[0.3em] text-white/30">End of document</p>
+      {/* Pages: hidden outright while paused, not blurred, and kept in place so reading goes on from the same spot */}
+      <div className="relative min-h-0 flex-1">
+        <div className="h-full overflow-y-auto px-3 py-6 md:px-8" onContextMenu={block} style={{ visibility: paused ? "hidden" : "visible" }}>
+          <div className="space-y-5">
+            {pages.map((n) => (
+              <PageCanvas key={n} docId={doc.id} pageNo={n} active={!paused} />
+            ))}
+            <p className="pb-6 text-center text-[10px] font-bold uppercase tracking-[0.3em] text-white/30">End of document</p>
+          </div>
         </div>
 
-        {(paused || flash) && (
-          <div className="absolute inset-0 flex items-center justify-center bg-slate-900/70 p-6 text-center">
+        {paused && (
+          <div className="absolute inset-0 flex items-center justify-center bg-slate-900 p-6 text-center">
             <div className="max-w-sm rounded-2xl bg-white p-7 shadow-2xl">
               <Lock className="mx-auto mb-3" size={28} style={{ color: GREEN }} />
-              <p className="font-serif text-lg font-bold" style={{ color: GREEN }}>
-                {flash ? "Screenshots are not permitted" : "Reading paused"}
-              </p>
-              <p className="mt-2 text-sm text-slate-500">
-                {flash
-                  ? "This document is for viewing only. Every page carries your name and the time."
-                  : "The document is hidden while this window is not in focus."}
-              </p>
-              {!flash && (
-                <button
-                  onClick={() => setPaused(false)}
-                  className="mt-5 rounded-xl px-6 py-3 text-[11px] font-black uppercase tracking-[0.2em] text-white"
-                  style={{ background: GREEN }}
-                >
-                  Continue reading
-                </button>
-              )}
+              <p className="font-serif text-lg font-bold" style={{ color: GREEN }}>Reading paused</p>
+              <p className="mt-2 text-sm text-slate-500">The document is hidden while this window is not in focus.</p>
+              <button
+                onClick={() => setPaused(false)}
+                className="mt-5 rounded-xl px-6 py-3 text-[11px] font-black uppercase tracking-[0.2em] text-white"
+                style={{ background: GREEN }}
+              >
+                Continue reading
+              </button>
             </div>
           </div>
         )}

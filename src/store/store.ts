@@ -1,6 +1,7 @@
 // admin/src/store/index.ts
 import { configureStore } from "@reduxjs/toolkit";
 import { injectLogout } from "../api/axios"; // Import the injector
+import { clearSavedReplies } from "../lib/apiCache";
 import { clearUser } from "./slices/adminAuthSlice"; // Import the clear action
 
 import authReducer from "./slices/adminAuthSlice";
@@ -44,6 +45,7 @@ export const store = configureStore({
 // from the axios interceptor when a session expires.
 injectLogout(() => {
   store.dispatch(clearUser());
+  void clearSavedReplies();
 });
 
 // Types for TypeScript
