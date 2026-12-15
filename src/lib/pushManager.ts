@@ -13,8 +13,17 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   return outputArray
 }
 
+/**
+ * Whether this device allows notifications. Safari on an iPhone has no `Notification` at all unless the portal was
+ * added to the Home Screen, and reading it there stops the whole app (a blank page): always ask through here.
+ */
+export const notificationPermission = (): NotificationPermission =>
+  'Notification' in window ? Notification.permission : 'default'
+
 export async function subscribeToPush(): Promise<PushSubscription | null> {
   try {
+    if (!('Notification' in window) || !('PushManager' in window)) return null
+
     // 👇 guard: stop if VAPID key is missing
     if (!VAPID_PUBLIC_KEY) {
       console.warn('⚠️ VITE_VAPID_PUBLIC_KEY is not set — skipping push subscription')

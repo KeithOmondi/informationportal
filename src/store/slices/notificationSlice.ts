@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
-import { subscribeToPush } from '../../lib/pushManager';
+import { notificationPermission, subscribeToPush } from '../../lib/pushManager';
 
 // Define what a notification looks like
 interface NotificationItem {
@@ -22,7 +22,7 @@ interface NotificationState {
 const initialState: NotificationState = {
   unreadCount: 0,
   isSubscribed: false,
-  permission: typeof window !== 'undefined' ? Notification.permission : 'default',
+  permission: notificationPermission(),
   recentNotifications: []
 };
 
@@ -60,7 +60,7 @@ const notificationSlice = createSlice({
   extraReducers: (builder) => {
     builder.addCase(initPushSubscription.fulfilled, (state, action) => {
       state.isSubscribed = action.payload;
-      state.permission = Notification.permission;
+      state.permission = notificationPermission();
     });
   }
 });

@@ -5,6 +5,7 @@ import {
 } from "@reduxjs/toolkit";
 import { AxiosError } from "axios";
 import { api } from "../../api/axios";
+import { notificationPermission } from "../../lib/pushManager";
 
 // Helper to convert VAPID string to Uint8Array for the browser
 function urlBase64ToUint8Array(base64String: string) {
@@ -26,7 +27,7 @@ interface PushState {
 }
 
 const initialState: PushState = {
-  permission: "Notification" in window ? Notification.permission : "default",
+  permission: notificationPermission(),
   isSubscribed: false,
   loading: false,
   error: null,
@@ -91,7 +92,7 @@ const pushSlice = createSlice({
   initialState,
   reducers: {
     updatePermission: (state) => {
-      state.permission = Notification.permission;
+      state.permission = notificationPermission();
     },
   },
   extraReducers: (builder) => {
