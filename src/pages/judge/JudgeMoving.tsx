@@ -219,7 +219,7 @@ function Movers({ payload, move, busy, act }: SectionProps) {
     <section className={card}>
       <div className="border-b border-slate-100 px-5 py-4">
         <h2 className="font-serif text-lg font-bold text-[#1E4620]">2. Movement of household items</h2>
-        <p className="mt-0.5 text-xs text-slate-500">Procuring movers can take up to 14 working days, so please answer early.</p>
+        <p className="mt-0.5 text-xs text-slate-500">Kindly complete the form provided below to facilitate the procurement of moving services.</p>
       </div>
 
       <div className="space-y-4 px-5 py-5">
