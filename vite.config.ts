@@ -4,6 +4,9 @@ import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+  // Production builds leave out console.log/info/debug: what a screen logs is visible to anyone
+  // who opens the browser's developer tools. Warnings and errors stay.
+  esbuild: { pure: ['console.log', 'console.info', 'console.debug'] },
   plugins: [
     react(),
     tailwindcss(),

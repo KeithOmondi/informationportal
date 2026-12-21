@@ -20,7 +20,6 @@ let socket: Socket | null = null;
 
 export const initSocket = (userId: string): Socket => {
   if (!socket) {
-    console.log("🧠 initSocket called with:", userId);
 
     const rawUrl = (import.meta.env.VITE_API_URL as string) || "";
 
@@ -29,8 +28,6 @@ export const initSocket = (userId: string): Socket => {
       ? rawUrl.replace(/\/api\/v1\/?$/, "").replace(/\/api\/?$/, "")
       : "http://localhost:8000";
 
-    console.log("🌍 RAW API URL:", rawUrl);
-    console.log("🔌 SOCKET URL:", SOCKET_URL);
 
     // SOCKET_URL ends in /api/v1/jconference, which the server reads as the conference channel.
     // The socket proves who it is with the same access token as the API calls.
@@ -45,15 +42,12 @@ export const initSocket = (userId: string): Socket => {
     /* ================= CONNECT ================= */
 
     socket.on("connect", () => {
-      console.log("✅ Socket connected:", socket?.id);
-      console.log("📡 Emitting setup with:", userId);
       socket?.emit("setup", { _id: userId });
     });
 
     /* ================= NEW MESSAGE ================= */
 
     socket.on("message received", (message: SocketMessage) => {
-      console.log("📩 New message received:", message);
 
       // Increment unread count in Redux
       store.dispatch(incrementUnread());
@@ -69,18 +63,6 @@ export const initSocket = (userId: string): Socket => {
           });
         });
       }
-    });
-
-    /* ================= DISCONNECT ================= */
-
-    socket.on("disconnect", (reason: string) => {
-      console.log("🔌 Socket disconnected:", reason);
-    });
-
-    /* ================= RECONNECT ================= */
-
-    socket.io.on("reconnect_attempt", (attempt: number) => {
-      console.log("🔄 Reconnect attempt:", attempt);
     });
 
     /* ================= ERROR ================= */
@@ -107,7 +89,6 @@ export const getSocket = (): Socket | null => {
 
 export const disconnectSocket = (): void => {
   if (socket) {
-    console.log("🔌 Manually disconnecting socket:", socket.id);
     socket.disconnect();
     socket = null;
   }
