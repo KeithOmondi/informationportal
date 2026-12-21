@@ -129,7 +129,7 @@ export default function DrRequests() {
       </div>
 
       {newKind && setup?.station && (
-        <NewRequest kind={newKind} station={setup.station.name} onClose={() => setNewKind(null)}
+        <NewRequest kind={newKind} onClose={() => setNewKind(null)}
           onSent={(id) => { setNewKind(null); setReloads((n) => n + 1); open(id); }} />
       )}
       {openId && <RequestDetail key={openId} id={openId} onClose={close} onChanged={() => setReloads((n) => n + 1)} />}
@@ -154,16 +154,18 @@ function Modal({ title, sub, onClose, children }: { title: string; sub?: string;
   );
 }
 
-function NewRequest({ kind, station, onClose, onSent }: { kind: Kind; station: string; onClose: () => void; onSent: (id: string) => void }) {
+function NewRequest({ kind, onClose, onSent }: { kind: Kind; onClose: () => void; onSent: (id: string) => void }) {
   const [items, setItems] = useState<Item[] | null>(null);
+  // Read again on opening: the station may have changed since the page was loaded
+  const [station, setStation] = useState<{ id: string; name: string } | null>(null);
   const [qty, setQty] = useState<Record<string, string>>({});
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let live = true;
-    api.get("/dr-requests/items", { params: { kind } })
-      .then((res) => live && setItems(res.data.data as Item[]))
+    Promise.all([api.get("/dr-requests/items", { params: { kind } }), api.get("/dr-requests/setup")])
+      .then(([res, setup]) => { if (live) { setItems(res.data.data as Item[]); setStation((setup.data.data as Setup).station); } })
       .catch((e) => { if (live) { toast.error(errMsg(e, "Could not load the items")); setItems([]); } });
     return () => { live = false; };
   }, [kind]);
@@ -179,7 +181,7 @@ function NewRequest({ kind, station, onClose, onSent }: { kind: Kind; station: s
   const send = async () => {
     setBusy(true);
     try {
-      const res = await api.post("/dr-requests", { kind, lines: picked });
+      const res = await api.post("/dr-requests", { kind, lines: picked, station_id: station?.id });
       toast.success(`Request ${res.data.data.ref_no} sent`);
       onSent(res.data.data.id as string);
     } catch (e) {
@@ -190,7 +192,7 @@ function NewRequest({ kind, station, onClose, onSent }: { kind: Kind; station: s
   };
 
   return (
-    <Modal title={`New request: ${KIND_LABEL[kind]}`} sub={`${station} · ${KIND_ROUTE[kind]}`} onClose={onClose}>
+    <Modal title={`New request: ${KIND_LABEL[kind]}`} sub={`${station?.name ?? "Checking your station…"} · ${KIND_ROUTE[kind]}`} onClose={onClose}>
       <div className="border-b border-slate-100 px-5 py-3">
         <div className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -229,7 +231,7 @@ function NewRequest({ kind, station, onClose, onSent }: { kind: Kind; station: s
           {picked.length === 0 ? "Enter a quantity next to each item you need." : `${picked.length} item${picked.length === 1 ? "" : "s"} picked`}
           {bad && <div className="text-xs text-rose-700">Quantities must be whole numbers, 1 or more.</div>}
         </div>
-        <button type="button" disabled={busy || picked.length === 0 || bad} onClick={() => void send()}
+        <button type="button" disabled={busy || !station || picked.length === 0 || bad} onClick={() => void send()}
           className="inline-flex items-center gap-2 rounded-xl bg-[#355E3B] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send size={16} />} Send request
         </button>
