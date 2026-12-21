@@ -36,6 +36,7 @@ import DrEvents from "../pages/dr/DrEvents";
 import AdminProgram from "../pages/admin/AdminProgram";
 import DrProgramme from "../pages/dr/DrProgramme";
 import DrGallery from "../pages/dr/DrGallery";
+import DrRequests from "../pages/dr/DrRequests";
 import ForgotPassword from "../components/Login/ForgotPassword";
 import ResetPassword from "../components/Login/ResetPassword";
 import AdminViewDocs from "../pages/admin/AdminViewDocs";
@@ -117,6 +118,7 @@ export default function AppRoutes() {
         <Route path="events" element={<DrEvents />} />
         <Route path="programme" element={<DrProgramme />} />
         <Route path="gallery" element={<DrGallery />} />
+        <Route path="requests" element={<DrRequests />} />
         <Route path="past-events" element={<PastEvents />} />
 
         {/* Default redirect for /judge */}

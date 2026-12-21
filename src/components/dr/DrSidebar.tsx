@@ -12,6 +12,7 @@ import {
   X,
   Calendar,
   Lock,
+  PackagePlus,
 } from "lucide-react";
 import { useViewDocs } from "../viewonly/useViewDocs";
 import { useAppDispatch } from "../../store/hooks";
@@ -114,6 +115,16 @@ const DrSidebar: React.FC<DrSidebarProps> = ({ isOpen, setIsOpen }) => {
               }
             >
               <LayoutDashboard size={18} /> Dashboard
+            </NavLink>
+
+            <NavLink
+              to="/dr/requests"
+              onClick={() => setIsOpen(false)}
+              className={({ isActive }) =>
+                `${linkClass} ${isActive ? activeClass : inactiveClass}`
+              }
+            >
+              <PackagePlus size={18} /> Requests
             </NavLink>
 
             <NavLink
