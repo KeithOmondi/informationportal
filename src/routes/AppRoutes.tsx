@@ -28,7 +28,6 @@ import JudgeMoving from "../pages/judge/JudgeMoving";
 import JudgeTickets from "../pages/judge/JudgeTickets";
 import DrLayout from "../components/dr/DrLayout";
 import DrDashboard from "../pages/dr/DrDashboard";
-import DrPasswordSetup from "../components/Login/DrPasswordSetup";
 import DrNotices from "../pages/dr/DrNotices";
 import DrCinfo from "../pages/dr/DrCinfo";
 import DrDocs from "../pages/dr/DrDocs";
@@ -37,8 +36,6 @@ import AdminProgram from "../pages/admin/AdminProgram";
 import DrProgramme from "../pages/dr/DrProgramme";
 import DrGallery from "../pages/dr/DrGallery";
 import DrRequests from "../pages/dr/DrRequests";
-import ForgotPassword from "../components/Login/ForgotPassword";
-import ResetPassword from "../components/Login/ResetPassword";
 import AdminViewDocs from "../pages/admin/AdminViewDocs";
 import ViewOnlyLibrary from "../components/viewonly/ViewOnlyLibrary";
 import PastEvents from "../pages/shared/PastEvents";
@@ -48,9 +45,10 @@ export default function AppRoutes() {
     <Routes>
       {/* 1. PUBLIC ROUTES */}
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/setup-password" element={<DrPasswordSetup />} />
-      <Route path="/forgot-password" element={<ForgotPassword />} />
-      <Route path="/reset-password/:token" element={<ResetPassword />} />
+      {/* Deputy registrars no longer use passwords (PJ number and an emailed code): old links go to sign-in */}
+      <Route path="/setup-password" element={<Navigate to="/login" replace />} />
+      <Route path="/forgot-password" element={<Navigate to="/login" replace />} />
+      <Route path="/reset-password/:token" element={<Navigate to="/login" replace />} />
 
       {/* 2. ADMIN ROUTES */}
       <Route

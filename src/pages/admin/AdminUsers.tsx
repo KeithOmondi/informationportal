@@ -13,7 +13,6 @@ import {
   Check,
   X,
   Mail,
-  Key,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -49,7 +48,6 @@ const AdminUsers = () => {
 
   const [newUserName, setNewUserName] = useState("");
   const [newUserEmail, setNewUserEmail] = useState("");
-  const [newUserPassword, setNewUserPassword] = useState("");
   const [newUserPJ, setNewUserPJ] = useState("");
   const [newUserCohort, setNewUserCohort] = useState<string>("");
   const [newUserRole, setNewUserRole] = useState<UserRole>("guest");
@@ -73,8 +71,9 @@ const AdminUsers = () => {
   const handleCreateUser = async () => {
     if (!isMasterAdmin) return toast.error("Unauthorized: Master Admin access required");
     
-    if (!newUserName.trim() || !newUserPJ.trim() || !newUserEmail.trim() || !newUserPassword.trim()) {
-      return toast.error("Name, Email, Password, and PJ Number are mandatory");
+    // Nobody is given a password: judges sign in with their PJ number, deputy registrars with PJ number and an emailed code
+    if (!newUserName.trim() || !newUserPJ.trim() || !newUserEmail.trim()) {
+      return toast.error("Name, Email and PJ Number are mandatory");
     }
 
     try {
@@ -82,7 +81,6 @@ const AdminUsers = () => {
         createAdminUser({
           name: newUserName.trim(),
           email: newUserEmail.trim().toLowerCase(),
-          password: newUserPassword,
           pj: newUserPJ.trim().toUpperCase(),
           role: newUserRole,
           cohort: newUserCohort ? parseInt(newUserCohort) : undefined,
@@ -92,7 +90,6 @@ const AdminUsers = () => {
       toast.success(`${newUserRole.toUpperCase()} successfully onboarded`);
       setNewUserName("");
       setNewUserEmail("");
-      setNewUserPassword("");
       setNewUserPJ("");
       setNewUserCohort("");
       setNewUserRole("guest");
@@ -215,20 +212,6 @@ const AdminUsers = () => {
                   value={newUserEmail} 
                   onChange={(e) => setNewUserEmail(e.target.value)} 
                   placeholder="email@domain.com" 
-                  className="w-full pl-9 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#355E3B]/20" 
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-slate-400 uppercase ml-1">Password</label>
-              <div className="relative">
-                <Key size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input 
-                  type="password" 
-                  value={newUserPassword} 
-                  onChange={(e) => setNewUserPassword(e.target.value)} 
-                  placeholder="••••••••" 
                   className="w-full pl-9 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#355E3B]/20" 
                 />
               </div>

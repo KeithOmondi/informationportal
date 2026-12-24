@@ -105,7 +105,6 @@ export const createAdminUser = createAsyncThunk<
     name: string;
     pj: string;
     email: string;
-    password: string;
     role: string;
     cohort?: number;
   },

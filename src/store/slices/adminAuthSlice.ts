@@ -78,6 +78,54 @@ export const loginUser = createAsyncThunk<AuthResponse, { pj?: string; email?: s
   }
 );
 
+/* Deputy registrars: PJ number, then the code emailed to them. A trusted device signs in at the first step. */
+export interface DrStartResult {
+  success: boolean;
+  user?: User;
+  accessToken?: string;
+  codeSent?: boolean;
+  maskedEmail?: string;
+  expiresInMinutes?: number;
+}
+export interface DrStartError {
+  message: string;
+  codeSent?: boolean;
+  maskedEmail?: string;
+}
+
+export const drStart = createAsyncThunk<DrStartResult, string, { rejectValue: DrStartError }>(
+  "auth/drStart",
+  async (pj, { rejectWithValue }) => {
+    try {
+      const res = await api.post("/auth/dr/start", { pj }, { withCredentials: true });
+      if (res.data?.user) await clearSavedReplies();
+      return res.data as DrStartResult;
+    } catch (err) {
+      if (err instanceof AxiosError) {
+        const d = err.response?.data ?? {};
+        return rejectWithValue({ message: d.message || "Could not start sign-in.", codeSent: d.codeSent, maskedEmail: d.maskedEmail });
+      }
+      return rejectWithValue({ message: "An unknown error occurred." });
+    }
+  }
+);
+
+export const drVerify = createAsyncThunk<AuthResponse, { pj: string; code: string; trust: boolean }, { rejectValue: string }>(
+  "auth/drVerify",
+  async (body, { rejectWithValue }) => {
+    try {
+      const res = await api.post("/auth/dr/verify", body, { withCredentials: true });
+      await clearSavedReplies();
+      return res.data as AuthResponse;
+    } catch (err) {
+      if (err instanceof AxiosError) {
+        return rejectWithValue(err.response?.data?.message || "That code did not work.");
+      }
+      return rejectWithValue("An unknown error occurred.");
+    }
+  }
+);
+
 export const requestPasswordReset = createAsyncThunk<{ message: string }, string, { rejectValue: string }>(
   "auth/requestPasswordReset",
   async (email, { rejectWithValue }) => {
@@ -212,6 +260,37 @@ const authSlice = createSlice({
         state.loading = false;
         state.error = action.payload ?? "Login failed.";
         state.isInitialized = true;
+      })
+
+      /* ---------- DEPUTY REGISTRAR: PJ + CODE ---------- */
+      // No shared loading flag here: it swaps the whole app for a loader and would wipe the code step
+      .addCase(drStart.pending, (state) => {
+        state.error = null;
+      })
+      .addCase(drStart.fulfilled, (state, action) => {
+        state.loading = false;
+        if (action.payload.user && action.payload.accessToken) {
+          state.user = action.payload.user;
+          state.accessToken = action.payload.accessToken;
+        }
+        state.isInitialized = true;
+      })
+      .addCase(drStart.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload?.message ?? "Could not start sign-in.";
+      })
+      .addCase(drVerify.pending, (state) => {
+        state.error = null;
+      })
+      .addCase(drVerify.fulfilled, (state, action) => {
+        state.loading = false;
+        state.user = action.payload.user;
+        state.accessToken = action.payload.accessToken;
+        state.isInitialized = true;
+      })
+      .addCase(drVerify.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload ?? "That code did not work.";
       })
 
       /* ---------- FORGOT PASSWORD ---------- */

@@ -6,16 +6,14 @@ import {
   ArrowRight,
   Scale,
   Mail,
-  Lock,
+  KeyRound,
   Loader2,
-  Eye,
-  EyeOff,
 } from "lucide-react";
 
 import type { RootState } from "../../store/store";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { initPushSubscription } from "../../store/slices/notificationSlice";
-import { clearError, loginUser } from "../../store/slices/adminAuthSlice";
+import { clearError, drStart, drVerify, loginUser, type DrStartError } from "../../store/slices/adminAuthSlice";
 
 // The portal's look: deep green and gold, serif headings
 const GREEN = "#1B3A2A";
@@ -24,9 +22,13 @@ const GOLD = "#C9A24A";
 const Login: React.FC = () => {
   const [loginMode, setLoginMode] = useState<"pj" | "dr">("pj");
   const [pj, setPj] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  // Deputy registrars: PJ number first, then the emailed code
+  const [drStep, setDrStep] = useState<"pj" | "code">("pj");
+  const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
+  const [maskedEmail, setMaskedEmail] = useState("");
+  const [trust, setTrust] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
 
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
@@ -64,59 +66,97 @@ const Login: React.FC = () => {
     }
   }, [user, isInitialized, requiresPasswordChange, navigate, location.state]);
 
+  // Count down to when a new code may be asked for
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
   /* ===========================
       2. MODE SWITCHING LOGIC
   =========================== */
   const toggleMode = (mode: "pj" | "dr") => {
     setLoginMode(mode);
     setPj("");
-    setEmail("");
-    setPassword("");
-    setShowPassword(false);
+    setDrStep("pj");
+    setCode("");
+    setMaskedEmail("");
     dispatch(clearError());
   };
 
   /* ===========================
       3. LOGIN HANDLER
   =========================== */
+  const messageOf = (err: unknown, fallback: string) => {
+    if (typeof err === "string") return err;
+    if (err && typeof err === "object" && "message" in err) return String((err as { message: unknown }).message);
+    return fallback;
+  };
+
+  /** Judges: PJ number only */
+  const handleJudgeLogin = async () => {
+    const toastId = "auth-action";
+    toast.loading("Signing in…", { id: toastId });
+    try {
+      const result = await dispatch(loginUser({ pj: pj.trim() })).unwrap();
+      toast.success("Welcome, " + (result.user?.name || "Officer"), { id: toastId });
+      dispatch(initPushSubscription());
+    } catch (err) {
+      toast.error(messageOf(err, "Sign-in failed"), { id: toastId });
+    }
+  };
+
+  /** Deputy registrars, step 1: the PJ number. A trusted device signs straight in; otherwise a code is emailed. */
+  const sendDrCode = async () => {
+    const toastId = "auth-action";
+    setBusy(true);
+    try {
+      const result = await dispatch(drStart(pj.trim())).unwrap();
+      if (result.user) {
+        toast.success("Welcome, " + result.user.name, { id: toastId });
+        dispatch(initPushSubscription());
+        return;
+      }
+      setMaskedEmail(result.maskedEmail ?? "");
+      setCode("");
+      setDrStep("code");
+      setResendIn(60);
+      toast.success(`Code sent to ${result.maskedEmail ?? "your email"}`, { id: toastId });
+    } catch (err) {
+      const e = err as DrStartError;
+      // A code was sent a moment ago: go on to typing it
+      if (e?.codeSent) {
+        setMaskedEmail(e.maskedEmail ?? "");
+        setDrStep("code");
+        setResendIn(60);
+      }
+      toast.error(messageOf(err, "Could not send a code"), { id: toastId });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Deputy registrars, step 2: the code from the email */
+  const checkDrCode = async () => {
+    const toastId = "auth-action";
+    setBusy(true);
+    try {
+      const result = await dispatch(drVerify({ pj: pj.trim(), code: code.trim(), trust })).unwrap();
+      toast.success("Welcome, " + (result.user?.name || "Deputy Registrar"), { id: toastId });
+      dispatch(initPushSubscription());
+    } catch (err) {
+      toast.error(messageOf(err, "That code did not work"), { id: toastId });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     dispatch(clearError());
-
-    const toastId = "auth-action";
-    toast.loading("Verifying Credentials...", { id: toastId });
-
-    try {
-      const credentials =
-        loginMode === "pj"
-          ? { pj: pj.trim() }
-          : { email: email.trim().toLowerCase(), password };
-
-      const result = await dispatch(loginUser(credentials)).unwrap();
-
-      if (result.requiresPasswordChange) {
-        toast.success("Identity Verified. Initializing Setup.", {
-          id: toastId,
-        });
-      } else {
-        toast.success("Welcome, " + (result.user?.name || "Officer"), {
-          id: toastId,
-        });
-        dispatch(initPushSubscription());
-      }
-    } catch (err) {
-      let errorMessage = "Authentication Failed";
-
-      if (typeof err === "string") {
-        errorMessage = err;
-      } else if (err instanceof Error) {
-        errorMessage = err.message;
-      } else if (err && typeof err === "object" && "message" in err) {
-        errorMessage = String((err as { message: unknown }).message);
-      }
-
-      toast.error(errorMessage, { id: toastId });
-    }
+    if (loginMode === "pj") return handleJudgeLogin();
+    return drStep === "pj" ? sendDrCode() : checkDrCode();
   };
 
   /* ===========================
@@ -212,7 +252,9 @@ const Login: React.FC = () => {
             <p className="mt-3 text-sm font-medium text-slate-500">
               {loginMode === "pj"
                 ? "Enter your PJ number to sign in."
-                : "Enter your email and password to sign in."}
+                : drStep === "pj"
+                  ? "Enter your PJ number. We will email you a sign-in code."
+                  : `Enter the 6-digit code we sent to ${maskedEmail || "your email"}.`}
             </p>
           </div>
 
@@ -255,73 +297,90 @@ const Login: React.FC = () => {
                   />
                 </div>
               </div>
+            ) : drStep === "pj" ? (
+              <div>
+                <label htmlFor="dr-pj" className="ml-1 text-[11px] font-black uppercase tracking-widest text-slate-500">PJ Number</label>
+                <div className="relative mt-2">
+                  <UserCircle className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
+                  <input
+                    id="dr-pj"
+                    type="text"
+                    autoComplete="username"
+                    value={pj}
+                    onChange={(e) => setPj(e.target.value)}
+                    className={inputCls}
+                    placeholder="12345"
+                    required
+                  />
+                </div>
+              </div>
             ) : (
               <>
                 <div>
-                  <label className="ml-1 text-[11px] font-black uppercase tracking-widest text-slate-500">Email</label>
+                  <label htmlFor="dr-code" className="ml-1 text-[11px] font-black uppercase tracking-widest text-slate-500">Sign-in code</label>
                   <div className="relative mt-2">
-                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
+                    <KeyRound className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
                     <input
-                      type="email"
-                      autoComplete="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className={inputCls}
-                      placeholder="name@email.com"
+                      id="dr-code"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      value={code}
+                      onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      className={`${inputCls} tracking-[0.5em]`}
+                      placeholder="••••••"
+                      autoFocus
                       required
                     />
                   </div>
+                  <p className="ml-1 mt-2 text-xs text-slate-500">
+                    Sent to <span className="font-semibold text-slate-700">{maskedEmail || "your email"}</span> for PJ {pj.trim()}. It expires in 10 minutes.
+                  </p>
                 </div>
 
-                <div>
-                  <div className="flex items-center justify-between px-1">
-                    <label className="text-[11px] font-black uppercase tracking-widest text-slate-500">Password</label>
-                    <button
-                      type="button"
-                      onClick={() => navigate("/forgot-password")}
-                      className="text-[10px] font-black uppercase tracking-widest hover:underline"
-                      style={{ color: GOLD }}
-                    >
-                      Forgot password?
-                    </button>
-                  </div>
-                  <div className="relative mt-2">
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className={`${inputCls} pr-12`}
-                      placeholder="••••••••"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 transition-colors hover:text-slate-600"
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                    >
-                      {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                    </button>
-                  </div>
+                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-600">
+                  <input type="checkbox" checked={trust} onChange={(e) => setTrust(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#1B3A2A]" />
+                  <span>
+                    <span className="font-semibold text-slate-800">Trust this device for 30 days</span>
+                    <span className="block text-xs text-slate-500">Next time, your PJ number alone signs you in here. Leave this off on a shared computer.</span>
+                  </span>
+                </label>
+
+                <div className="flex items-center justify-between px-1 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => { setDrStep("pj"); setCode(""); dispatch(clearError()); }}
+                    className="font-semibold text-slate-500 hover:text-slate-700 hover:underline"
+                  >
+                    Use a different PJ number
+                  </button>
+                  <button
+                    type="button"
+                    disabled={resendIn > 0 || loading || busy}
+                    onClick={() => void sendDrCode()}
+                    className="font-semibold hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
+                    style={resendIn > 0 ? undefined : { color: GOLD }}
+                  >
+                    {resendIn > 0 ? `Send a new code in ${resendIn}s` : "Send a new code"}
+                  </button>
                 </div>
               </>
             )}
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || busy}
               className="mt-2 flex w-full items-center justify-center gap-3 rounded-xl py-4 text-xs font-black uppercase tracking-[0.2em] text-white shadow-xl transition-all hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
               style={{ background: GREEN, boxShadow: "0 12px 28px -10px rgba(27,58,42,0.55)" }}
             >
-              {loading ? (
+              {loading || busy ? (
                 <>
-                  <Loader2 size={18} className="animate-spin" /> Authenticating
+                  <Loader2 size={18} className="animate-spin" /> Please wait
                 </>
               ) : (
                 <>
-                  Authorize Session <ArrowRight size={16} />
+                  {loginMode === "dr" && drStep === "pj" ? "Email me a code" : "Sign in"} <ArrowRight size={16} />
                 </>
               )}
             </button>
