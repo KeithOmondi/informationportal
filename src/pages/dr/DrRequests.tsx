@@ -31,7 +31,7 @@ const errMsg = (e: unknown, fb: string) => (e as { response?: { data?: { message
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" });
 const when = (iso: string) => new Date(iso).toLocaleString("en-KE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const KIND_LABEL: Record<Kind, string> = { supplies: "Folders & Registers", furniture: "Furniture" };
-const KIND_ROUTE: Record<Kind, string> = { supplies: "Goes to the store", furniture: "Goes to Court Admin, then the Registrar for approval" };
+const KIND_ROUTE: Record<Kind, string> = { supplies: "Goes to ORHC", furniture: "Goes to Court Admin, then the Registrar for approval" };
 const GROUP: Record<string, string> = { FILE_FOLDERS: "File folders", REGISTERS: "Registers", FURNITURE: "Furniture" };
 // Folders and registers are separate tabs in one request; furniture is a single list
 const ORDER = ["FILE_FOLDERS", "REGISTERS", "FURNITURE"];
@@ -394,7 +394,7 @@ function RequestDetail({ id, onClose, onChanged }: { id: string; onClose: () => 
                     <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What is missing or damaged?"
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#355E3B] focus:outline-none" />
                     <div className="flex gap-2">
-                      <button type="button" disabled={busy || note.trim().length < 3} onClick={() => void post("receipt", { outcome: "missing", note }, "Sent to the store")}
+                      <button type="button" disabled={busy || note.trim().length < 3} onClick={() => void post("receipt", { outcome: "missing", note }, "Sent to ORHC")}
                         className="rounded-xl bg-rose-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Report it</button>
                       <button type="button" onClick={() => setMissing(false)} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Back</button>
                     </div>
