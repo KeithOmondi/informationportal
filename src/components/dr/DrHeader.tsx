@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect, useMemo } from "react";
-import { ChevronDown, Loader2, LogOut, MessageSquare, Menu } from "lucide-react"; 
+import { ChevronDown, Loader2, LogOut, MessageSquare, Menu, Scale } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { fetchUserGroups } from "../../store/slices/userChatSlice";
-import JudgeMessagePage from "../../pages/judge/JudgeMessage"; 
+import JudgeMessagePage from "../../pages/judge/JudgeMessage";
 import toast from "react-hot-toast";
 import { logoutUser } from "../../store/slices/adminAuthSlice";
+import { honName, initials } from "../../utils/drName";
 
 const DrHeader = ({ toggleSidebar }: { toggleSidebar: () => void }) => {
   const dispatch = useAppDispatch();
@@ -22,100 +23,103 @@ const DrHeader = ({ toggleSidebar }: { toggleSidebar: () => void }) => {
     return () => clearInterval(interval);
   }, [dispatch]);
 
-  const totalUnread = useMemo(() => 
-    groups.reduce((acc, g) => acc + (g.unreadCount || 0), 0), 
-  [groups]);
+  // Close the profile menu on a click anywhere else
+  useEffect(() => {
+    if (!isProfileOpen) return;
+    const away = (e: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) setIsProfileOpen(false);
+    };
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [isProfileOpen]);
 
-  /* ============================================================
-      FIX: Required argument & ESLint Unused Var Fix
-     ============================================================ */
+  const totalUnread = useMemo(() => groups.reduce((acc, g) => acc + (g.unreadCount || 0), 0), [groups]);
+
   const handleLogout = async () => {
     try {
-      // Pass 'false' (allDevices) to satisfy the thunk's argument requirement
       await dispatch(logoutUser(false)).unwrap();
-      toast.success("Session Terminated");
+      toast.success("Signed out");
     } catch {
-      // Empty catch block handles the case where local state is cleared 
-      // by the slice matcher regardless of a successful server response.
-      console.error("Logout failed, state cleared locally");
+      // The session is cleared locally even if the server could not be reached
     }
   };
 
   return (
     <>
-      <header className="sticky top-0 z-[100] w-full flex items-center justify-between px-4 lg:px-8 py-3 bg-white border-b border-slate-200 shadow-sm font-sans">
-        <div className="flex items-center gap-3">
-          {/* MOBILE MENU TOGGLE */}
-          <button 
+      <header className="sticky top-0 z-[100] flex h-16 w-full items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur lg:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
             onClick={toggleSidebar}
-            className="lg:hidden p-2 hover:bg-slate-50 rounded-lg text-[#1a3a32]"
-            aria-label="Toggle Sidebar"
+            className="rounded-lg p-2 text-[#1a3a32] hover:bg-slate-100 lg:hidden"
+            aria-label="Menu"
           >
-            <Menu size={20} />
+            <Menu size={22} />
           </button>
 
-          {/* BRANDING: JUDICIAL GREEN & GOLD ACCENT */}
-          <div className="p-2 bg-[#1a3a32]/5 rounded-lg border-l-[3px] border-[#c2a336]">
-            <h1 className="text-[#1a3a32] font-serif text-xs lg:text-sm font-black uppercase tracking-tighter">
-              High Court Information Portal
-            </h1>
-            <p className="text-[#c2a336] text-[8px] font-black uppercase tracking-[0.2em] mt-0.5">Republic of Kenya</p>
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#355E3B] sm:flex">
+              <Scale size={18} className="text-[#C5A059]" />
+            </div>
+            <div className="min-w-0">
+              <p className="truncate font-serif text-sm font-bold leading-tight text-[#1a3a32] sm:text-base">
+                <span className="sm:hidden">HC Information Portal</span>
+                <span className="hidden sm:inline">High Court Information Portal</span>
+              </p>
+              <p className="truncate text-[11px] font-medium leading-tight text-[#A8843F]">Republic of Kenya · Deputy Registrars</p>
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 lg:gap-4">
-          {/* MESSAGES TOGGLE */}
-          <button 
-            onClick={() => setIsMsgPanelOpen(true)} 
-            className="p-2 rounded-xl hover:bg-[#1a3a32]/5 relative group transition-colors"
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => setIsMsgPanelOpen(true)}
+            className="relative rounded-lg p-2 text-[#1a3a32] transition-colors hover:bg-slate-100"
+            aria-label={totalUnread > 0 ? `Messages, ${totalUnread} unread` : "Messages"}
           >
-            <MessageSquare className="text-[#1a3a32] w-5 h-5 transition-transform group-hover:scale-110" />
+            <MessageSquare size={20} />
             {totalUnread > 0 && (
-              <span className="absolute top-0 right-0 w-4 h-4 bg-red-600 text-white text-[8px] font-black rounded-full flex items-center justify-center border-2 border-white animate-pulse">
-                {totalUnread}
+              <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[9px] font-bold text-white">
+                {totalUnread > 99 ? "99+" : totalUnread}
               </span>
             )}
           </button>
 
-          {/* PROFILE DROPDOWN: JUDICIAL GREEN THEME */}
           <div className="relative" ref={profileRef}>
-            <div 
-              onClick={() => setIsProfileOpen(!isProfileOpen)}
-              className="flex items-center gap-2 bg-[#1a3a32] p-1 lg:pr-4 rounded-full cursor-pointer hover:shadow-lg hover:shadow-[#1a3a32]/20 transition-all border-b-2 border-[#c2a336]/30"
+            <button
+              type="button"
+              onClick={() => setIsProfileOpen((v) => !v)}
+              className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-2 transition-colors hover:bg-slate-50 sm:pr-3"
+              aria-expanded={isProfileOpen}
+              aria-haspopup="menu"
             >
-              <div className="bg-white w-7 h-7 rounded-full flex items-center justify-center font-black text-[#1a3a32] text-[10px] shadow-inner">
-                {user?.name?.slice(0, 2).toUpperCase() || "DR"}
-              </div>
-              <div className="hidden md:block text-left pr-1">
-                <p className="text-white text-[10px] font-black leading-none truncate max-w-[120px] uppercase tracking-wide">
-                  Hon. {user?.name}
-                </p>
-                <p className="text-[#c2a336] text-[7px] font-black uppercase mt-1 tracking-widest opacity-90">
-                  P.J. NO: {user?.pj || "REGISTRY"}
-                </p>
-              </div>
-              <ChevronDown size={14} className="text-[#c2a336] ml-1" />
-            </div>
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#355E3B] text-xs font-bold text-[#F3E7C9]">
+                {initials(user?.name)}
+              </span>
+              <span className="hidden max-w-[180px] text-left md:block">
+                <span className="block truncate text-sm font-semibold leading-tight text-[#1a3a32]">{honName(user?.name)}</span>
+                <span className="block text-[11px] leading-tight text-slate-500">Deputy Registrar</span>
+              </span>
+              <ChevronDown size={16} className="text-slate-400" />
+            </button>
 
-            {/* DROPDOWN MENU */}
             {isProfileOpen && (
-              <div className="absolute right-0 mt-3 w-52 bg-white border border-slate-200 rounded-2xl shadow-2xl p-1.5 animate-in slide-in-from-top-2 duration-200">
-                <div className="px-3 py-3 border-b border-slate-50 mb-1">
-                    <p className="text-[8px] font-black text-slate-400 uppercase tracking-[0.2em]">Official Designation</p>
-                    <p className="text-[10px] font-bold text-[#1a3a32] mt-0.5 italic">{user?.role || "Deputy Registrar"}</p>
+              <div role="menu" className="absolute right-0 mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+                <div className="border-b border-slate-100 px-4 py-3">
+                  <p className="truncate text-sm font-semibold text-[#1a3a32]">{honName(user?.name)}</p>
+                  <p className="text-xs text-slate-500">Deputy Registrar</p>
+                  {user?.email && <p className="mt-0.5 truncate text-xs text-slate-400">{user.email}</p>}
                 </div>
-                
-                <button 
-                    onClick={handleLogout} 
-                    disabled={authLoading} 
-                    className="w-full flex items-center gap-3 px-3 py-3 text-[10px] font-black text-red-600 hover:bg-red-50 rounded-xl transition-colors tracking-widest"
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleLogout()}
+                  disabled={authLoading}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-sm font-medium text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-60"
                 >
-                  {authLoading ? (
-                    <Loader2 size={14} className="animate-spin" />
-                  ) : (
-                    <LogOut size={14} strokeWidth={3} />
-                  )}
-                  TERMINATE SESSION
+                  {authLoading ? <Loader2 size={16} className="animate-spin" /> : <LogOut size={16} />}
+                  Sign out
                 </button>
               </div>
             )}

@@ -9,6 +9,7 @@ import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { CheckCircle2, ChevronRight, Inbox, Loader2, PackagePlus, Search, Send, X } from "lucide-react";
 import { api } from "../../api/axios";
+import DrPageHeader from "../../components/dr/DrPageHeader";
 
 type Kind = "supplies" | "furniture";
 type Tone = "waiting" | "progress" | "done" | "stopped";
@@ -69,13 +70,12 @@ export default function DrRequests() {
   const canSend = !!setup?.open && !!setup?.station;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-4 sm:p-6">
-      <div>
-        <h1 className="font-serif text-2xl font-black text-[#355E3B]">Requests</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Ask for file folders, registers or furniture for {setup?.station?.name ?? "your station"}. Pick the items and enter how many you need.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <DrPageHeader
+        eyebrow={setup?.station?.name ?? "My desk"}
+        title="Requests"
+        description={`Ask for file folders, registers or furniture for ${setup?.station?.name ?? "your station"}. Pick the items and enter how many you need.`}
+      />
 
       {error && <p className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
       {setup && !setup.station && (
@@ -90,10 +90,10 @@ export default function DrRequests() {
       <div className="grid gap-3 sm:grid-cols-2">
         {(["supplies", "furniture"] as Kind[]).map((k) => (
           <button key={k} type="button" disabled={!canSend} onClick={() => setNewKind(k)}
-            className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-[#355E3B] disabled:cursor-not-allowed disabled:opacity-50">
-            <div className="rounded-xl bg-[#355E3B] p-2.5 text-[#C5A059]"><PackagePlus size={20} /></div>
+            className="group flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#355E3B]/40 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-sm">
+            <div className="rounded-lg bg-[#355E3B] p-2.5 text-[#E5CF9A]"><PackagePlus size={20} /></div>
             <div className="min-w-0">
-              <div className="font-bold text-slate-800">New request: {KIND_LABEL[k]}</div>
+              <div className="font-semibold text-[#1a3a32]">New request: {KIND_LABEL[k]}</div>
               <div className="text-xs text-slate-500">{KIND_ROUTE[k]}</div>
             </div>
           </button>
@@ -101,8 +101,8 @@ export default function DrRequests() {
       </div>
 
       <div>
-        <h2 className="mb-2 text-[11px] font-black uppercase tracking-[0.15em] text-slate-500">My requests</h2>
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <h2 className="mb-3 font-serif text-lg font-bold text-[#1a3a32]">My requests</h2>
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           {rows === null ? (
             <div className="flex items-center justify-center gap-2 p-10 text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
           ) : rows.length === 0 ? (
@@ -111,7 +111,7 @@ export default function DrRequests() {
             <ul className="divide-y divide-slate-100">
               {rows.map((r) => (
                 <li key={r.id}>
-                  <button type="button" onClick={() => open(r.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50">
+                  <button type="button" onClick={() => open(r.id)} className="flex w-full items-center gap-3 px-5 py-4 text-left transition-colors hover:bg-slate-50">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-[#355E3B]">{r.ref_no}</span>

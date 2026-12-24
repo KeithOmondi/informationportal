@@ -1,21 +1,8 @@
 import { useEffect, useState, useMemo } from "react";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
-import {
-  fetchEvents,
-  type IEvent,
-  type EventFilter,
-} from "../../store/slices/eventSlice";
-import {
-  MapPin,
-  AlertTriangle,
-  Loader2,
-  AlertCircle,
-  Timer,
-  ImageIcon,
-  Gavel,
-  Inbox,
-  X,
-} from "lucide-react";
+import { fetchEvents, type IEvent, type EventFilter } from "../../store/slices/eventSlice";
+import { MapPin, AlertTriangle, Loader2, AlertCircle, Timer, Calendar, Inbox, X } from "lucide-react";
+import DrPageHeader from "../../components/dr/DrPageHeader";
 
 /* ---------------- HELPERS ---------------- */
 const getCountdown = (targetDate?: string) => {
@@ -25,148 +12,106 @@ const getCountdown = (targetDate?: string) => {
   const days = Math.floor(total / (1000 * 60 * 60 * 24));
   const hours = Math.floor((total / (1000 * 60 * 60)) % 24);
   const minutes = Math.floor((total / 1000 / 60) % 60);
-  if (days > 0) return `${days}d ${hours}h left`;
-  if (hours > 0) return `${hours}h ${minutes}m left`;
-  return `${minutes}m left`;
+  if (days > 0) return `Starts in ${days}d ${hours}h`;
+  if (hours > 0) return `Starts in ${hours}h ${minutes}m`;
+  return `Starts in ${minutes}m`;
 };
 
 const formatDate = (dateStr?: string) => {
   if (!dateStr) return "N/A";
-  return new Date(dateStr).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  return new Date(dateStr).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 };
 
-/* ---------------- MODAL ---------------- */
-const EventModal = ({
-  event,
-  onClose,
-}: {
-  event: IEvent;
-  onClose: () => void;
-}) => {
-  const start = event.startDate ? new Date(event.startDate) : new Date();
-  const end = event.endDate ? new Date(event.endDate) : start;
-  const isSameDay = start.toDateString() === end.toDateString();
+const STATUS: Record<string, { label: string; cls: string }> = {
+  ONGOING: { label: "Ongoing", cls: "bg-[#C5A059] text-[#1a3a32]" },
+  COMPLETED: { label: "Completed", cls: "bg-slate-600 text-white" },
+  CANCELLED: { label: "Cancelled", cls: "bg-rose-600 text-white" },
+};
+const statusOf = (s?: string) => STATUS[s ?? ""] ?? { label: "Scheduled", cls: "bg-[#355E3B] text-white" };
+
+/** The date block shown beside an event: day and month, or a range */
+const DateBlock = ({ start, end }: { start: Date; end: Date }) => {
+  const sameDay = start.toDateString() === end.toDateString();
+  return (
+    <div className="flex h-full min-h-[96px] w-full flex-col items-center justify-center bg-[#355E3B] px-4 py-4 text-center sm:w-28">
+      <p className="text-xs font-semibold uppercase tracking-wider text-[#E5CF9A]">{start.toLocaleString("en-GB", { month: "short" })}</p>
+      <p className="font-serif text-3xl font-bold text-white">
+        {start.getDate()}
+        {!sameDay && <span className="text-xl text-[#E5CF9A]">–{end.getDate()}</span>}
+      </p>
+      <p className="text-xs text-white/60">{start.getFullYear()}</p>
+    </div>
+  );
+};
+
+/* ---------------- ONE EVENT ---------------- */
+const EventModal = ({ event, onClose }: { event: IEvent; onClose: () => void }) => {
   const timeLeft = getCountdown(event.startDate);
+  const status = statusOf(event.status);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-[140] flex items-end justify-center bg-slate-900/40 backdrop-blur-[2px] sm:items-center sm:p-4" onClick={onClose}>
       <div
-        className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-white rounded-[2rem] shadow-2xl animate-in slide-in-from-bottom-4 duration-300"
+        role="dialog"
+        aria-modal="true"
+        aria-label={event.title}
+        className="relative max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Modal Image */}
-        <div className="relative w-full h-64 bg-slate-100 rounded-t-[2rem] overflow-hidden">
-          {event.image?.url ? (
-            <img
-              src={event.image.url}
-              alt={event.title}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center text-slate-200">
-              <ImageIcon size={48} strokeWidth={1} />
-              <span className="text-[8px] font-black uppercase tracking-tighter mt-2 text-slate-300">
-                Registry Archive
+        {event.image?.url && (
+          <div className="relative h-56 w-full overflow-hidden bg-slate-100 sm:h-64">
+            <img src={event.image.url} alt={event.title} className="h-full w-full object-cover" />
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute right-4 top-4 rounded-full bg-white/90 p-2 shadow-md transition-colors hover:bg-white"
+          aria-label="Close"
+        >
+          <X size={16} className="text-[#1a3a32]" />
+        </button>
+
+        <div className="space-y-5 p-6 sm:p-8">
+          <div className="flex flex-wrap items-center gap-2 pr-10">
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${status.cls}`}>{status.label}</span>
+            {event.isMandatory && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
+                <AlertCircle size={12} /> Attendance required
               </span>
-            </div>
-          )}
-          <div
-            className={`absolute top-4 left-4 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest shadow-lg ${
-              event.status === "ONGOING"
-                ? "bg-[#c2a336] text-white animate-pulse"
-                : event.status === "COMPLETED"
-                ? "bg-slate-600 text-white"
-                : event.status === "CANCELLED"
-                ? "bg-red-600 text-white"
-                : "bg-[#1a3a32] text-white"
-            }`}
-          >
-            {event.status ?? "SCHEDULED"}
-          </div>
-          <div className="absolute bottom-4 left-4">
-            <span className="bg-[#1a3a32]/80 backdrop-blur-md text-white px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest">
-              {event.targetAudience || "General"}
-            </span>
-          </div>
-          <button
-            onClick={onClose}
-            className="absolute top-4 right-4 bg-white/90 backdrop-blur-md rounded-full p-2 shadow-md hover:bg-white transition-colors"
-          >
-            <X size={16} className="text-[#1a3a32]" />
-          </button>
-        </div>
-
-        {/* Modal Content */}
-        <div className="p-8 space-y-6">
-          <div className="space-y-2">
-            <div className="flex items-center gap-3 flex-wrap">
-              <span className="text-[10px] font-black text-[#c2a336] uppercase tracking-[0.2em]">
-                {start.toLocaleString("default", { month: "long" })}{" "}
-                {start.getFullYear()}
+            )}
+            {timeLeft && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#C5A059]/15 px-2.5 py-0.5 text-xs font-semibold text-[#8A6A2E]">
+                <Timer size={12} /> {timeLeft}
               </span>
-              {event.isMandatory && (
-                <div className="flex items-center gap-1.5 text-red-600 bg-red-50 px-2 py-0.5 rounded text-[8px] font-black uppercase border border-red-100">
-                  <AlertCircle size={10} /> Mandatory
-                </div>
-              )}
-              {timeLeft && (
-                <div className="flex items-center gap-1.5 bg-[#fdf9f0] border border-[#c2a336]/20 text-[#1a3a32] px-3 py-1 rounded-full">
-                  <Timer size={12} className="text-[#c2a336]" />
-                  <span className="text-[9px] font-black uppercase">{timeLeft}</span>
-                </div>
-              )}
-            </div>
-            <h2 className="text-[#1a3a32] font-serif text-2xl md:text-3xl font-black leading-tight">
-              {event.title}
-            </h2>
+            )}
           </div>
+          <h2 className="font-serif text-2xl font-bold leading-snug text-[#1a3a32]">{event.title}</h2>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-5 border-y border-slate-100">
-            <div className="flex items-center gap-4">
-              <div className="h-10 w-10 rounded-full bg-slate-50 flex items-center justify-center text-[#1a3a32] font-serif font-black border border-slate-100">
-                {start.getDate()}
-              </div>
-              <div className="flex flex-col">
-                <span className="text-[9px] uppercase text-slate-400 font-bold tracking-widest">Commencement</span>
-                <span className="text-sm font-bold text-slate-700">{formatDate(event.startDate)}</span>
-              </div>
+          <dl className="grid gap-4 border-y border-slate-100 py-4 text-sm sm:grid-cols-3">
+            <div>
+              <dt className="text-xs text-slate-400">Starts</dt>
+              <dd className="font-medium text-slate-700">{formatDate(event.startDate)}</dd>
             </div>
-            <div className="flex items-center gap-4">
-              <div className={`h-10 w-10 rounded-full bg-slate-50 flex items-center justify-center font-serif font-black border border-slate-100 ${!isSameDay ? "text-[#c2a336]" : "text-[#1a3a32]"}`}>
-                {end.getDate()}
-              </div>
-              <div className="flex flex-col">
-                <span className="text-[9px] uppercase text-slate-400 font-bold tracking-widest">Conclusion</span>
-                <span className="text-sm font-bold text-slate-700">{formatDate(event.endDate)}</span>
-              </div>
+            <div>
+              <dt className="text-xs text-slate-400">Ends</dt>
+              <dd className="font-medium text-slate-700">{formatDate(event.endDate ?? event.startDate)}</dd>
             </div>
-          </div>
+            <div>
+              <dt className="text-xs text-slate-400">Venue</dt>
+              <dd className="flex items-center gap-1 font-medium text-slate-700">
+                <MapPin size={14} className="shrink-0 text-[#C5A059]" /> {event.location || "To be confirmed"}
+              </dd>
+            </div>
+          </dl>
 
-          <div className="flex items-start gap-3 text-slate-600">
-            <MapPin size={16} className="text-[#c2a336] shrink-0 mt-0.5" />
-            <span className="text-sm font-bold uppercase tracking-wide">
-              {event.location ?? "Registry Chambers"}
-            </span>
-          </div>
+          {event.description && <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">{event.description}</p>}
 
-          <p className="text-slate-500 text-sm leading-relaxed italic">
-            {event.description}
-          </p>
-
-          <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-            <span className="text-[9px] font-black text-slate-300 uppercase tracking-widest">
-              ID: {event._id.slice(-8).toUpperCase()}
-            </span>
+          <div className="flex justify-end border-t border-slate-100 pt-4">
             <button
+              type="button"
               onClick={onClose}
-              className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 hover:text-[#1a3a32] transition-colors"
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Close
             </button>
@@ -177,19 +122,15 @@ const EventModal = ({
   );
 };
 
-/* ---------------- MAIN COMPONENT ---------------- */
+/* ---------------- PAGE ---------------- */
 const DrEvents = () => {
   const dispatch = useAppDispatch();
-  const { events = [], loading, error } = useAppSelector(
-    (state) => state.events
-  );
+  const { events = [], loading, error } = useAppSelector((state) => state.events);
   const [filter, setFilter] = useState<EventFilter>("UPCOMING");
   const [selectedEvent, setSelectedEvent] = useState<IEvent | null>(null);
 
   useEffect(() => {
-    const promise = dispatch(
-      fetchEvents({ filter: filter === "ALL" ? undefined : filter })
-    );
+    const promise = dispatch(fetchEvents({ filter: filter === "ALL" ? undefined : filter }));
     return () => {
       promise.abort();
     };
@@ -197,216 +138,129 @@ const DrEvents = () => {
 
   const categories = useMemo<{ label: string; value: EventFilter }[]>(
     () => [
-      { label: "UPCOMING", value: "UPCOMING" },
-      { label: "RECENT", value: "RECENT" },
-      { label: "ALL RECORDS", value: "ALL" },
+      { label: "Upcoming", value: "UPCOMING" },
+      { label: "Recent", value: "RECENT" },
+      { label: "All", value: "ALL" },
     ],
     []
   );
 
   return (
     <>
-      {selectedEvent && (
-        <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />
-      )}
+      {selectedEvent && <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />}
 
-      <div className="max-w-7xl mx-auto space-y-6 md:space-y-10 p-4 md:p-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-
-        {/* HEADER */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-slate-200 pb-6 md:pb-10">
-          <div className="space-y-2 md:space-y-3">
-            <div className="flex items-center gap-3">
-              <Gavel size={16} className="text-[#c2a336]" />
-              <span className="text-[9px] md:text-[10px] font-black uppercase tracking-[0.3em] text-slate-400">
-                Deputy Registrar
-              </span>
-            </div>
-            <h1 className="text-[#1a3a32] font-serif text-2xl md:text-4xl font-black tracking-tight">
-              Events Board
-            </h1>
-          </div>
-
-          <div className="flex bg-slate-100 p-1.5 rounded-xl border border-slate-200 overflow-x-auto no-scrollbar">
-            <div className="flex min-w-max">
+      <div className="space-y-6">
+        <DrPageHeader
+          eyebrow="Communications"
+          title="Events"
+          description="Conferences, meetings and other events for deputy registrars."
+          actions={
+            <div className="flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Filter events">
               {categories.map((cat) => (
                 <button
                   key={cat.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === cat.value}
                   onClick={() => setFilter(cat.value)}
-                  className={`px-5 md:px-8 py-2.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${
-                    filter === cat.value
-                      ? "bg-[#1a3a32] text-white shadow-md shadow-[#1a3a32]/20"
-                      : "text-slate-500 hover:text-[#c2a336]"
+                  className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${
+                    filter === cat.value ? "bg-[#355E3B] text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"
                   }`}
                 >
                   {cat.label}
                 </button>
               ))}
             </div>
-          </div>
-        </div>
+          }
+        />
 
-        {/* STATE HANDLING */}
         {loading && events.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-32 space-y-6 text-center">
-            <Loader2 className="animate-spin text-[#1a3a32]" size={40} />
-            <p className="text-[10px] font-black uppercase tracking-[0.4em] text-slate-400">
-              Synchronizing Registry...
-            </p>
+          <div className="flex flex-col items-center justify-center gap-3 py-24 text-slate-500">
+            <Loader2 className="animate-spin text-[#355E3B]" size={32} />
+            <p className="text-sm">Loading events…</p>
           </div>
         ) : error ? (
-          <div className="bg-red-50 border border-red-200 p-8 rounded-3xl flex flex-col md:flex-row items-center gap-6 text-red-700">
-            <AlertTriangle size={32} />
-            <div className="text-center md:text-left">
-              <p className="text-[10px] font-black uppercase tracking-widest">Connection Error</p>
-              <p className="text-sm font-bold mt-1">{error}</p>
+          <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-5 text-rose-800">
+            <AlertTriangle size={22} className="shrink-0" />
+            <div>
+              <p className="text-sm font-semibold">The events could not be loaded</p>
+              <p className="mt-0.5 text-sm">{error}</p>
             </div>
           </div>
         ) : events.length === 0 ? (
-          <div className="py-24 flex flex-col items-center justify-center bg-slate-50/50 rounded-[2rem] border-2 border-dashed border-slate-200 animate-in fade-in duration-500">
-            <Inbox size={48} className="text-slate-200" />
-            <p className="text-slate-400 font-serif italic text-sm mt-4 tracking-wide">
-              No active records found for the selected filter.
-            </p>
+          <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white py-16 text-center">
+            <Inbox size={40} className="text-slate-300" />
+            <p className="text-sm font-medium text-slate-600">No events here</p>
+            <p className="text-xs text-slate-400">{filter === "UPCOMING" ? "There are no upcoming events at the moment." : "Try another filter."}</p>
           </div>
         ) : (
-          <div className="grid gap-6 md:gap-8">
+          <div className="grid gap-4">
             {events.map((event: IEvent) => {
               const timeLeft = getCountdown(event.startDate);
               const start = event.startDate ? new Date(event.startDate) : new Date();
               const end = event.endDate ? new Date(event.endDate) : start;
-              const isSameDay = start.toDateString() === end.toDateString();
-              const shortDesc =
-                event.description && event.description.length > 180
-                  ? event.description.slice(0, 180) + "..."
-                  : event.description;
-              const hasMore = event.description && event.description.length > 180;
+              const status = statusOf(event.status);
 
               return (
-                <div
+                <article
                   key={event._id}
-                  className="group relative flex flex-col lg:flex-row bg-white border border-slate-200 rounded-[2rem] overflow-hidden hover:shadow-2xl transition-all duration-500 hover:border-[#1a3a32]/10"
+                  className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md sm:flex-row"
                 >
-                  {/* MEDIA */}
-                  <div className="w-full lg:w-[340px] relative overflow-hidden bg-slate-50 min-h-[220px] shrink-0">
-                    {event.image?.url ? (
-                      <img
-                        src={event.image.url}
-                        alt={event.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center text-slate-200">
-                        <ImageIcon size={48} strokeWidth={1} />
-                        <span className="text-[8px] font-black uppercase tracking-tighter mt-2 text-slate-300">
-                          Registry Archive
-                        </span>
-                      </div>
-                    )}
-                    <div className="absolute bottom-4 left-4">
-                      <span className="bg-[#1a3a32]/80 backdrop-blur-md text-white px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest">
-                        {event.targetAudience || "General"}
+                  {event.image?.url ? (
+                    <div className="relative h-44 w-full shrink-0 overflow-hidden bg-slate-100 sm:h-auto sm:w-56">
+                      <img src={event.image.url} alt={event.title} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                      <span className="absolute left-3 top-3 rounded-md bg-white/95 px-2 py-1 text-center text-xs font-bold text-[#1a3a32] shadow">
+                        {start.toLocaleString("en-GB", { day: "numeric", month: "short" })}
                       </span>
                     </div>
-                    <div
-                      className={`absolute top-4 left-4 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest shadow-lg ${
-                        event.status === "ONGOING"
-                          ? "bg-[#c2a336] text-white animate-pulse"
-                          : event.status === "COMPLETED"
-                          ? "bg-slate-600 text-white"
-                          : event.status === "CANCELLED"
-                          ? "bg-red-600 text-white"
-                          : "bg-[#1a3a32] text-white"
-                      }`}
-                    >
-                      {event.status ?? "SCHEDULED"}
+                  ) : (
+                    <div className="shrink-0">
+                      <DateBlock start={start} end={end} />
                     </div>
-                  </div>
+                  )}
 
-                  {/* CONTENT */}
-                  <div className="flex-1 p-7 md:p-9 flex flex-col justify-between space-y-5">
-                    <div className="space-y-4">
-                      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-                        <div className="space-y-2">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-[10px] font-black text-[#c2a336] uppercase tracking-[0.2em]">
-                              {start.toLocaleString("default", { month: "long" })} {start.getFullYear()}
-                            </span>
-                            {event.isMandatory && (
-                              <div className="flex items-center gap-1.5 text-red-600 bg-red-50 px-2 py-0.5 rounded text-[8px] font-black uppercase border border-red-100">
-                                <AlertCircle size={10} /> Mandatory
-                              </div>
-                            )}
-                          </div>
-                          <h3 className="text-[#1a3a32] font-serif text-2xl md:text-3xl font-black group-hover:text-[#c2a336] transition-colors leading-tight">
-                            {event.title}
-                          </h3>
-                        </div>
-                        {timeLeft && (
-                          <div className="bg-[#fdf9f0] border border-[#c2a336]/20 text-[#1a3a32] px-4 py-2 rounded-2xl flex items-center gap-2 h-fit shrink-0">
-                            <Timer size={14} className="text-[#c2a336]" />
-                            <span className="text-xs font-black uppercase">{timeLeft}</span>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Date timeline */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 py-5 border-y border-slate-50">
-                        <div className="flex items-center gap-4">
-                          <div className="h-10 w-10 rounded-full bg-slate-50 flex items-center justify-center text-[#1a3a32] font-serif font-black border border-slate-100 shrink-0">
-                            {start.getDate()}
-                          </div>
-                          <div className="flex flex-col">
-                            <span className="text-[9px] uppercase text-slate-400 font-bold tracking-widest">Commencement</span>
-                            <span className="text-sm font-bold text-slate-700">{formatDate(event.startDate)}</span>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-4">
-                          <div className={`h-10 w-10 rounded-full bg-slate-50 flex items-center justify-center font-serif font-black border border-slate-100 shrink-0 ${!isSameDay ? "text-[#c2a336]" : "text-[#1a3a32]"}`}>
-                            {end.getDate()}
-                          </div>
-                          <div className="flex flex-col">
-                            <span className="text-[9px] uppercase text-slate-400 font-bold tracking-widest">Conclusion</span>
-                            <span className="text-sm font-bold text-slate-700">{formatDate(event.endDate)}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Location */}
-                      <div className="flex items-center gap-3 text-slate-600">
-                        <MapPin size={16} className="text-[#c2a336] shrink-0" />
-                        <span className="text-xs md:text-sm font-bold uppercase tracking-wide">
-                          {event.location ?? "Registry Chambers"}
+                  <div className="flex min-w-0 flex-1 flex-col gap-3 p-5 sm:p-6">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${status.cls}`}>{status.label}</span>
+                      {event.isMandatory && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
+                          <AlertCircle size={12} /> Attendance required
                         </span>
-                      </div>
-
-                      {/* Description preview */}
-                      <p className="text-slate-500 text-sm leading-relaxed italic">
-                        {shortDesc}
-                        {hasMore && (
-                          <button
-                            onClick={() => setSelectedEvent(event)}
-                            className="ml-1.5 text-[#c2a336] font-black text-[10px] uppercase tracking-widest hover:underline not-italic"
-                          >
-                            Read more
-                          </button>
-                        )}
-                      </p>
+                      )}
+                      {timeLeft && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#C5A059]/15 px-2.5 py-0.5 text-xs font-semibold text-[#8A6A2E]">
+                          <Timer size={12} /> {timeLeft}
+                        </span>
+                      )}
                     </div>
 
-                    {/* Footer */}
-                    <div className="pt-4 flex items-center justify-between border-t border-slate-50">
-                      <span className="text-[9px] font-black text-slate-300 uppercase tracking-widest">
-                        ID: {event._id.slice(-8).toUpperCase()}
+                    <h3 className="font-serif text-xl font-bold leading-snug text-[#1a3a32]">{event.title}</h3>
+
+                    <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-600">
+                      <span className="flex items-center gap-1.5">
+                        <Calendar size={14} className="text-[#C5A059]" />
+                        {start.toDateString() === end.toDateString()
+                          ? formatDate(event.startDate)
+                          : `${formatDate(event.startDate)} – ${formatDate(event.endDate)}`}
                       </span>
+                      <span className="flex items-center gap-1.5">
+                        <MapPin size={14} className="text-[#C5A059]" /> {event.location || "To be confirmed"}
+                      </span>
+                    </div>
+
+                    {event.description && <p className="line-clamp-2 text-sm leading-relaxed text-slate-500">{event.description}</p>}
+
+                    <div className="mt-auto flex justify-end pt-1">
                       <button
+                        type="button"
                         onClick={() => setSelectedEvent(event)}
-                        className="text-[10px] font-black uppercase tracking-[0.2em] text-[#1a3a32] hover:text-[#c2a336] transition-colors"
+                        className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-[#355E3B] transition hover:bg-slate-50"
                       >
-                        View Details
+                        View details
                       </button>
                     </div>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>

@@ -5,80 +5,45 @@ import { fetchEvents } from "../../store/slices/eventSlice";
 import { fetchCeremonyInfo } from "../../store/slices/swearingPreferenceSlice";
 import { fetchGalleryAdmin } from "../../store/slices/gallerySlice";
 import {
-  FileText, Calendar, MapPin, Loader2, Activity, ArrowRight,
-  Clock, Lock, ShieldCheck, History, Unlock,
-  Presentation as PresentationIcon, Image as ImageIcon,
+  Calendar, MapPin, Loader2, ArrowRight, BellRing, Camera, Book, Lock, PackagePlus,
+  AlertCircle, type LucideIcon,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { type INotice } from "../../store/slices/noticeSlice";
+import { honName } from "../../utils/drName";
 
-/* --- Institutional Theme Stat Card --- */
-const StatCard = ({
-  title, value, subtext, loading, urgent = false,
-  locked = false, showBadge = false, badgeText = "",
+/* One figure with a link to its page */
+const StatTile = ({
+  to, icon: Icon, label, value, note, loading, highlight = false,
 }: {
-  title: string; value: string | number; subtext: string;
-  loading?: boolean; urgent?: boolean; locked?: boolean;
-  showBadge?: boolean; badgeText?: string;
+  to: string; icon: LucideIcon; label: string; value: number; note: string; loading?: boolean; highlight?: boolean;
 }) => (
-  <div className={`bg-white border-l-4 ${locked ? 'border-l-slate-300' : urgent ? 'border-l-[#C5A059]' : 'border-l-[#355E3B]'} border border-slate-200 p-6 rounded-sm relative overflow-hidden group transition-all duration-300 shadow-sm hover:shadow-md h-full`}>
-    {showBadge && (
-      <div className="absolute top-0 right-0">
-        <div className="bg-[#C5A059] text-white text-[8px] font-black px-2 py-1 flex items-center gap-1 animate-pulse shadow-sm">
-          <span className="relative flex h-1.5 w-1.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-white"></span>
-          </span>
-          {badgeText}
-        </div>
-      </div>
-    )}
-    <p className="text-slate-500 text-[10px] uppercase font-bold tracking-[0.15em] mb-4 flex justify-between items-center">
-      {title}
-      {locked ? <Lock size={10} className="text-slate-400" /> : <Unlock size={10} className="text-[#C5A059]" />}
-    </p>
-    <div className="flex items-baseline gap-2">
+  <Link
+    to={to}
+    className="group flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-[#355E3B]/30 hover:shadow-md"
+  >
+    <div className="flex items-center justify-between">
+      <span className="text-sm font-medium text-slate-500">{label}</span>
+      <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${highlight ? "bg-[#C5A059]/15 text-[#8A6A2E]" : "bg-[#355E3B]/[0.08] text-[#355E3B]"}`}>
+        <Icon size={18} />
+      </span>
+    </div>
+    <div className="mt-4">
       {loading ? (
         <Loader2 className="animate-spin text-[#355E3B]" size={24} />
       ) : (
-        <h3 className={`text-[#355E3B] text-3xl font-serif font-black transition-colors duration-300 ${locked ? 'text-slate-300' : urgent ? 'text-[#C5A059]' : ''}`}>
-          {value}
-        </h3>
+        <p className="text-3xl font-semibold tabular-nums text-[#1a3a32]">{value}</p>
       )}
+      <p className={`mt-1 flex items-center gap-1 text-xs ${highlight ? "font-semibold text-[#8A6A2E]" : "text-slate-500"}`}>
+        {note}
+        <ArrowRight size={12} className="opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
+      </p>
     </div>
-    <p className={`text-[10px] mt-2 font-bold uppercase tracking-tight truncate transition-colors ${locked ? 'text-slate-300' : urgent && !loading ? 'text-[#C5A059]' : 'text-slate-400'}`}>
-      {subtext}
-    </p>
-  </div>
-);
-
-/* --- Marquee Banner --- */
-const MarqueeBanner = () => (
-  <div className="overflow-hidden bg-[#355E3B] rounded-sm py-2.5">
-    <div
-      className="flex whitespace-nowrap"
-      style={{ animation: "marquee 35s linear infinite" }}
-    >
-      {[0, 1].map((i) => (
-        <span key={i} className="flex items-center gap-6 mx-8 shrink-0">
-          <span className="text-[#C5A059] text-[10px] font-serif font-black uppercase tracking-[0.3em]">
-            ✦ Transforming Court Registries: Enhancing Efficiency, Accountability and Service Delivery.
-          </span>
-          <span className="text-[#C5A059]/40 text-[10px]">✦</span>
-          <span className="text-[#C5A059] text-[10px] font-black uppercase tracking-[0.3em]">
-            High Court of Kenya — Office of the Registrar
-          </span>
-          <span className="text-[#C5A059]/40 text-[10px]">✦</span>
-        </span>
-      ))}
-    </div>
-  </div>
+  </Link>
 );
 
 const DrDashboard = () => {
   const dispatch = useAppDispatch();
-  
-  // FIX: Using state instead of Ref for render-dependent logic
   const [initialLoadDone, setInitialLoadDone] = useState(false);
 
   const { user } = useAppSelector((state) => state.auth);
@@ -88,7 +53,7 @@ const DrDashboard = () => {
   const { items: galleryItems, loading: galleryLoading } = useAppSelector((state) => state.gallery);
   const galleryCount = galleryItems?.length || 0;
 
-  /* -------------------- DATA FETCHING -------------------- */
+  /* -------------------- DATA -------------------- */
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -102,7 +67,6 @@ const DrDashboard = () => {
         setInitialLoadDone(true);
       }
     };
-
     fetchData();
 
     const refreshInterval = setInterval(() => {
@@ -111,333 +75,228 @@ const DrDashboard = () => {
       dispatch(fetchCeremonyInfo());
       dispatch(fetchGalleryAdmin());
     }, 60000);
-
     return () => clearInterval(refreshInterval);
   }, [dispatch]);
 
-  /* -------------------- DERIVED STATE (PURE) -------------------- */
   const showNoticesLoading = noticesLoading && notices.length === 0;
   const showEventsLoading = eventsLoading && events.length === 0;
   const showCeremonyLoading = ceremonyLoading && (judges?.length || 0) === 0;
   const showGalleryLoading = galleryLoading && galleryCount === 0;
 
-  const lastLoginFormatted = useMemo(() => {
-    if (!user?.lastLogin) return "First session";
-    return new Date(user.lastLogin).toLocaleString('en-GB', {
-      day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
-    });
+  const lastLogin = useMemo(() => {
+    if (!user?.lastLogin) return null;
+    return new Date(user.lastLogin).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   }, [user?.lastLogin]);
-
-  const hasNewEvent = useMemo(() => {
-    if (!events || events.length === 0) return false;
-    const referenceTime = new Date().getTime(); 
-    const fortyEightHoursAgo = referenceTime - 48 * 60 * 60 * 1000;
-    return events.some(e => new Date(e.createdAt).getTime() > fortyEightHoursAgo);
-  }, [events]);
 
   const activeNotices = useMemo(() => {
     if (!notices) return [];
-    const referenceTime = new Date().getTime();
+    const now = Date.now();
     return notices.filter((notice: INotice) => {
-      const isDRTargeted = notice.targetAudience === "DR" || notice.targetAudience === "ALL";
-      if (!notice.isActive || !isDRTargeted) return false;
+      const forDr = notice.targetAudience === "DR" || notice.targetAudience === "ALL";
+      if (!notice.isActive || !forDr) return false;
       if (!notice.expiryDate) return true;
-      return new Date(notice.expiryDate).getTime() >= referenceTime;
+      return new Date(notice.expiryDate).getTime() >= now;
     });
   }, [notices]);
 
-  const urgentNoticesCount = useMemo(() =>
-    activeNotices.filter((n) => n.priority === "URGENT").length,
-    [activeNotices]);
+  const urgentNoticesCount = useMemo(() => activeNotices.filter((n) => n.priority === "URGENT").length, [activeNotices]);
 
-  const sortedNotices = useMemo(() =>
-    ([...activeNotices])
-      .sort((a, b) => {
-        if (a.priority === "URGENT" && b.priority !== "URGENT") return -1;
-        if (a.priority !== "URGENT" && b.priority === "URGENT") return 1;
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-      })
-      .slice(0, 5),
-    [activeNotices]);
+  const sortedNotices = useMemo(
+    () =>
+      [...activeNotices]
+        .sort((a, b) => {
+          if (a.priority === "URGENT" && b.priority !== "URGENT") return -1;
+          if (a.priority !== "URGENT" && b.priority === "URGENT") return 1;
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        })
+        .slice(0, 5),
+    [activeNotices],
+  );
 
   const displayEvent = useMemo(() => {
     if (!events || events.length === 0) return null;
-    const ongoing = events.find(e => e.status === "ONGOING");
+    const ongoing = events.find((e) => e.status === "ONGOING");
     if (ongoing) return ongoing;
-
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
-
-    const validEvents = events.filter(e => new Date(e.endDate) >= startOfToday);
-    return [...validEvents].sort((a, b) => {
+    const valid = events.filter((e) => new Date(e.endDate) >= startOfToday);
+    return [...valid].sort((a, b) => {
       if (a.isMandatory && !b.isMandatory) return -1;
       if (!a.isMandatory && b.isMandatory) return 1;
       return new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
-    })[0];
+    })[0] ?? null;
+  }, [events]);
+
+  const upcomingCount = useMemo(() => {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    return events.filter((e) => new Date(e.endDate) >= startOfToday).length;
   }, [events]);
 
   const isOngoing = displayEvent?.status === "ONGOING";
-  const displayName = user?.name || "Registrar";
   const startDate = displayEvent ? new Date(displayEvent.startDate) : null;
   const endDate = displayEvent ? new Date(displayEvent.endDate) : null;
   const isMultiDay = startDate && endDate && startDate.toDateString() !== endDate.toDateString();
-  const totalResources = (judges?.length || 0) + (presentations?.length || 0);
+  const conferenceFiles = (judges?.length || 0) + (presentations?.length || 0);
+  const longDate = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const shortDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
-  const formatDateLabel = (date: Date) =>
-    date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-
-  // Safety check: Use state 'initialLoadDone' to determine loading view
   if (!initialLoadDone && (showEventsLoading || showNoticesLoading)) {
     return (
-      <div className="min-h-screen bg-[#F8F9FA] flex flex-col items-center justify-center gap-4">
-        <Loader2 className="animate-spin text-[#355E3B]" size={36} />
-        <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em]">
-          Loading Registry...
-        </p>
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-slate-500">
+        <Loader2 className="animate-spin text-[#355E3B]" size={32} />
+        <p className="text-sm">Loading your dashboard…</p>
       </div>
     );
   }
 
   return (
-    <>
-      <style>{`
-        @keyframes marquee {
-          0%   { transform: translateX(0%); }
-          100% { transform: translateX(-50%); }
-        }
-      `}</style>
-
-      <div className="min-h-screen bg-[#F8F9FA] text-slate-800 font-sans">
-        <MarqueeBanner />
-
-        <div className="p-4 md:p-8">
-          <div className="max-w-7xl mx-auto space-y-8 md:space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-700">
-
-            {/* HEADER */}
-            <div className="flex flex-col md:flex-row md:items-end justify-between border-b border-slate-200 pb-6 gap-4">
-              <div className="space-y-2">
-                <h1 className="text-3xl md:text-4xl font-serif text-[#355E3B] font-black">
-                  Welcome, <span className="capitalize">Hon. {displayName}</span>
-                </h1>
-                <div className="flex flex-wrap items-center gap-4 text-slate-500">
-                  <div className="flex items-center gap-1.5 px-2 py-0.5 bg-slate-100 rounded text-[10px] font-bold uppercase tracking-wider border border-slate-200">
-                    <ShieldCheck size={12} className="text-[#355E3B]" />
-                    Registrar Access
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">
-                    <History size={12} className="text-[#C5A059]" />
-                    Last Activity: <span className="text-slate-700">{lastLoginFormatted}</span>
-                  </div>
-                </div>
-              </div>
-              <div className="text-left hidden md:block">
-                <p className="text-[10px] font-bold text-slate-400 uppercase">Current Session</p>
-                <p className="text-sm font-serif font-bold text-[#355E3B]">
-                  {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
-                </p>
-              </div>
-            </div>
-
-            {/* STATS ROW */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-              <Link to="/dr/notice">
-                <StatCard
-                  title="Notices"
-                  value={activeNotices.length}
-                  subtext={urgentNoticesCount > 0 ? `${urgentNoticesCount} Pending Actions` : "Notices Overview"}
-                  loading={showNoticesLoading}
-                  urgent={urgentNoticesCount > 0}
-                />
-              </Link>
-
-              <Link to="/dr/gallery">
-                <StatCard
-                  title="Gallery"
-                  value={galleryCount}
-                  subtext="Media Archive"
-                  loading={showGalleryLoading}
-                  locked={galleryCount === 0}
-                />
-              </Link>
-
-              <Link to="/dr/events">
-                <StatCard
-                  title="Events Calendar"
-                  value={events.length}
-                  subtext="Events Overview"
-                  loading={showEventsLoading}
-                  showBadge={hasNewEvent}
-                  badgeText="EVENT UPDATE"
-                />
-              </Link>
-
-              <Link to="/dr/programme">
-                <StatCard
-                  title="Programme & Files"
-                  value={totalResources}
-                  subtext={`${judges?.length || 0} Profiles`}
-                  loading={showCeremonyLoading}
-                  urgent={totalResources > 0}
-                  locked={totalResources === 0}
-                />
-              </Link>
-            </div>
-
-            {/* CONTENT GRID */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              <div className="lg:col-span-2 bg-white border border-slate-200 rounded-sm p-6 md:p-8 shadow-sm relative">
-                <div className="flex items-center justify-between mb-8">
-                  <div className="flex items-center gap-3">
-                    {isOngoing
-                      ? <Activity className="text-red-600 animate-pulse" size={22} />
-                      : <Calendar className="text-[#C5A059]" size={22} />}
-                    <h2 className="text-[#355E3B] font-serif text-2xl font-black">
-                      {isOngoing ? "Active Events" : "Upcoming Event"}
-                    </h2>
-                  </div>
-                  {hasNewEvent && (
-                    <Link to="/dr/events" className="hidden sm:flex items-center gap-2 bg-[#355E3B] text-[#C5A059] px-3 py-1.5 rounded-sm border border-[#C5A059]/30 hover:bg-[#2a4b2f] transition-all group">
-                      <span className="text-[10px] font-black uppercase tracking-widest">View More</span>
-                      <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
-                    </Link>
-                  )}
-                </div>
-
-                {showEventsLoading ? (
-                  <div className="py-20 flex flex-col items-center justify-center text-slate-400">
-                    <Loader2 className="animate-spin mb-4" size={32} />
-                    <p className="text-[10px] font-black uppercase tracking-widest">Accessing Logs...</p>
-                  </div>
-                ) : displayEvent && startDate && endDate ? (
-                  <div className="flex flex-col md:flex-row gap-8 items-start mb-4 animate-in fade-in duration-500">
-                    <div className={`${isOngoing ? 'bg-red-900' : 'bg-[#355E3B]'} p-6 text-center min-w-[150px] w-full md:w-auto rounded-sm shadow-md`}>
-                      <p className="text-[#C5A059] text-[11px] uppercase font-black tracking-widest mb-1">
-                        {startDate.toLocaleString("en-us", { month: "short" }).toUpperCase()}
-                      </p>
-                      <div className="flex items-center justify-center gap-1 text-white font-serif font-black">
-                        <span className="text-5xl">{startDate.getDate()}</span>
-                        {isMultiDay && (
-                          <>
-                            <span className="text-2xl text-white/30 mx-1">-</span>
-                            <span className="text-4xl text-[#C5A059]">{endDate.getDate()}</span>
-                          </>
-                        )}
-                      </div>
-                      <p className="text-white/50 text-[10px] font-bold mt-2 border-t border-white/10 pt-2">
-                        {startDate.getFullYear()}
-                      </p>
-                    </div>
-
-                    <div className="space-y-6 flex-1">
-                      <div>
-                        <h3 className="text-[#355E3B] text-2xl font-serif font-black leading-tight mb-3">
-                          {displayEvent.title}
-                        </h3>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-y border-slate-50 py-4">
-                          <div className="flex items-center gap-3">
-                            <div className="p-2 bg-slate-50 rounded-full text-[#C5A059]">
-                              <Clock size={14} />
-                            </div>
-                            <div>
-                              <p className="text-[9px] uppercase font-black text-slate-400">Registry Start</p>
-                              <p className="text-xs font-bold text-slate-700">{formatDateLabel(startDate)}</p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <div className="p-2 bg-slate-50 rounded-full text-slate-300">
-                              <ArrowRight size={14} />
-                            </div>
-                            <div>
-                              <p className="text-[9px] uppercase font-black text-slate-400">End Time</p>
-                              <p className="text-xs font-bold text-slate-700">{formatDateLabel(endDate)}</p>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
-                        <div className="flex items-start gap-3">
-                          <MapPin size={18} className="text-[#C5A059] shrink-0" />
-                          <div>
-                            <p className="text-[10px] uppercase font-bold text-slate-400">Designated Venue</p>
-                            <p className="font-bold text-sm text-slate-700">{displayEvent.location || "TBD"}</p>
-                          </div>
-                        </div>
-                        {displayEvent.isMandatory && (
-                          <div className="flex items-center gap-2 text-red-600 bg-red-50 border border-red-100 px-3 py-1 rounded-sm font-bold text-[9px] uppercase tracking-tighter">
-                            <Activity size={14} /> Registrar Oversight Req.
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="py-16 text-center border border-dashed border-slate-200 rounded-sm bg-slate-50/50">
-                    <Calendar className="mx-auto text-slate-300 mb-4" size={40} />
-                    <p className="text-slate-400 text-sm font-bold uppercase tracking-widest">No pending Events</p>
-                  </div>
-                )}
-
-                <div className="mt-8 pt-6 border-t border-slate-100 grid grid-cols-2 gap-4">
-                  <Link to="/dr/gallery" className="flex items-center gap-3 p-3 bg-slate-50 rounded hover:bg-slate-100 transition-all border border-slate-200/50">
-                    <div className="p-2 bg-[#355E3B] text-[#C5A059] rounded">
-                      <ImageIcon size={16} />
-                    </div>
-                    <div>
-                      <p className="text-[9px] font-black text-slate-400 uppercase">Gallery</p>
-                      <p className="text-xs font-bold text-[#355E3B]">View Gallery</p>
-                    </div>
-                  </Link>
-                  <Link to="/dr/documents" className="flex items-center gap-3 p-3 bg-slate-50 rounded hover:bg-slate-100 transition-all border border-slate-200/50">
-                    <div className="p-2 bg-[#C5A059] text-white rounded">
-                      <PresentationIcon size={16} />
-                    </div>
-                    <div>
-                      <p className="text-[9px] font-black text-slate-400 uppercase">Documents</p>
-                      <p className="text-xs font-bold text-[#355E3B]">{presentations?.length || 0} Files</p>
-                    </div>
-                  </Link>
-                </div>
-              </div>
-
-              <div className="bg-white border border-slate-200 rounded-sm p-6 md:p-8 shadow-sm flex flex-col">
-                <div className="flex items-center gap-3 mb-8">
-                  <FileText className="text-[#C5A059]" size={20} />
-                  <h2 className="text-[#355E3B] font-serif text-xl font-black">Recent Notices</h2>
-                </div>
-                <div className="space-y-6 flex-1">
-                  {sortedNotices.length > 0 ? (
-                    sortedNotices.map((notice) => (
-                      <div key={notice._id} className="group cursor-pointer border-b border-slate-50 pb-4 last:border-0 hover:bg-slate-50/50 transition-colors">
-                        <h4 className="text-slate-700 text-[13px] font-bold group-hover:text-[#355E3B] transition-colors line-clamp-2 leading-snug">
-                          {notice.title}
-                        </h4>
-                        <div className="flex items-center justify-between mt-2">
-                          <span className="text-slate-400 text-[9px] font-black uppercase">
-                            {new Date(notice.createdAt).toLocaleDateString('en-GB')}
-                          </span>
-                          <span className={`${notice.priority === 'URGENT' ? 'text-red-600 bg-red-50 border-red-100' : 'text-[#C5A059] bg-[#C5A059]/5 border-transparent'} text-[9px] font-black uppercase tracking-tighter px-2 py-0.5 border`}>
-                            {notice.priority}
-                          </span>
-                        </div>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="py-10 text-center">
-                      <p className="text-slate-300 text-xs italic font-medium">
-                        {noticesLoading ? "Syncing Notices..." : "No uploads found."}
-                      </p>
-                    </div>
-                  )}
-                </div>
-                <Link to="/dr/notice" className="mt-8 pt-6 border-t border-slate-100 flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-[#355E3B] hover:text-[#C5A059] transition-all group">
-                  Audit Notices <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
-                </Link>
-              </div>
-            </div>
+    <div className="space-y-6 lg:space-y-8">
+      {/* WELCOME */}
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a3a32] via-[#244a35] to-[#355E3B] px-6 py-7 text-white shadow-sm sm:px-8 sm:py-9">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full border border-[#C5A059]/20" />
+        <div className="pointer-events-none absolute -right-4 top-10 h-40 w-40 rounded-full border border-[#C5A059]/10" />
+        <div className="relative flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-[#E5CF9A]">{longDate(new Date())}</p>
+            <h1 className="mt-1 font-serif text-2xl font-bold sm:text-3xl">Welcome, {honName(user?.name)}</h1>
+            <p className="mt-2 max-w-xl text-sm text-white/70">
+              Transforming court registries: enhancing efficiency, accountability and service delivery.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 text-xs">
+            <span className="rounded-full bg-white/10 px-3 py-1.5 text-white/80 ring-1 ring-white/15">Deputy Registrar</span>
+            {lastLogin && <span className="rounded-full bg-white/10 px-3 py-1.5 text-white/80 ring-1 ring-white/15">Last signed in {lastLogin}</span>}
           </div>
         </div>
-      </div>
-    </>
+      </section>
+
+      {/* FIGURES */}
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <StatTile
+          to="/dr/notice" icon={BellRing} label="Notices" value={activeNotices.length}
+          note={urgentNoticesCount > 0 ? `${urgentNoticesCount} urgent` : "Open notice board"}
+          loading={showNoticesLoading} highlight={urgentNoticesCount > 0}
+        />
+        <StatTile to="/dr/events" icon={Calendar} label="Upcoming events" value={upcomingCount} note="Open events" loading={showEventsLoading} />
+        <StatTile to="/dr/programme" icon={Book} label="Conference files" value={conferenceFiles} note="Programme, bios and slides" loading={showCeremonyLoading} />
+        <StatTile to="/dr/gallery" icon={Camera} label="Gallery" value={galleryCount} note="Photos and videos" loading={showGalleryLoading} />
+      </section>
+
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* NEXT EVENT */}
+        <div className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm lg:col-span-2">
+          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6">
+            <h2 className="flex items-center gap-2 font-serif text-lg font-bold text-[#1a3a32]">
+              <Calendar size={18} className="text-[#C5A059]" />
+              {isOngoing ? "Happening now" : "Next event"}
+            </h2>
+            <Link to="/dr/events" className="flex items-center gap-1 text-sm font-medium text-[#355E3B] hover:text-[#1a3a32]">
+              All events <ArrowRight size={14} />
+            </Link>
+          </div>
+
+          <div className="flex-1 p-5 sm:p-6">
+            {showEventsLoading ? (
+              <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
+                <Loader2 className="animate-spin" size={18} /> Loading events…
+              </div>
+            ) : displayEvent && startDate && endDate ? (
+              <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+                <div className={`w-full shrink-0 rounded-xl px-5 py-4 text-center sm:w-36 ${isOngoing ? "bg-[#7a1f1f]" : "bg-[#355E3B]"}`}>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#E5CF9A]">
+                    {startDate.toLocaleString("en-GB", { month: "short" })}
+                  </p>
+                  <p className="font-serif text-4xl font-bold text-white">
+                    {startDate.getDate()}
+                    {isMultiDay && <span className="text-2xl text-[#E5CF9A]">–{endDate.getDate()}</span>}
+                  </p>
+                  <p className="mt-1 text-xs text-white/60">{startDate.getFullYear()}</p>
+                </div>
+                <div className="min-w-0 flex-1 space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isOngoing && <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200">Ongoing</span>}
+                    {displayEvent.isMandatory && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
+                        <AlertCircle size={12} /> Attendance required
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="font-serif text-xl font-bold leading-snug text-[#1a3a32]">{displayEvent.title}</h3>
+                  <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                    <div>
+                      <dt className="text-xs text-slate-400">Dates</dt>
+                      <dd className="font-medium text-slate-700">{isMultiDay ? `${shortDate(startDate)} – ${shortDate(endDate)}` : shortDate(startDate)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-slate-400">Venue</dt>
+                      <dd className="flex items-center gap-1 font-medium text-slate-700">
+                        <MapPin size={14} className="shrink-0 text-[#C5A059]" /> {displayEvent.location || "To be confirmed"}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-200 py-12 text-center">
+                <Calendar className="text-slate-300" size={32} />
+                <p className="text-sm text-slate-500">No upcoming events at the moment.</p>
+              </div>
+            )}
+          </div>
+
+          {/* SHORTCUTS */}
+          <div className="grid grid-cols-1 gap-3 border-t border-slate-100 p-5 sm:grid-cols-3 sm:p-6 lg:grid-cols-1 xl:grid-cols-3">
+            {[
+              { to: "/dr/requests", icon: PackagePlus, title: "Requests", sub: "Folders, registers, furniture" },
+              { to: "/dr/programme", icon: Book, title: "Conference documents", sub: `${presentations?.length || 0} presentation${(presentations?.length || 0) === 1 ? "" : "s"}` },
+              { to: "/dr/view-documents", icon: Lock, title: "Confidential", sub: "Read-only correspondence" },
+            ].map(({ to, icon: Icon, title, sub }) => (
+              <Link key={to} to={to} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 transition hover:border-[#355E3B]/30 hover:bg-slate-50">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#355E3B] text-[#E5CF9A]"><Icon size={16} /></span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold leading-snug text-[#1a3a32]">{title}</span>
+                  <span className="block text-xs text-slate-500">{sub}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        {/* RECENT NOTICES */}
+        <div className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+            <h2 className="flex items-center gap-2 font-serif text-lg font-bold text-[#1a3a32]">
+              <BellRing size={18} className="text-[#C5A059]" /> Recent notices
+            </h2>
+          </div>
+          <ul className="flex-1 divide-y divide-slate-100">
+            {sortedNotices.length > 0 ? (
+              sortedNotices.map((notice) => (
+                <li key={notice._id}>
+                  <Link to="/dr/notice" className="block px-5 py-3.5 transition-colors hover:bg-slate-50">
+                    <p className="line-clamp-2 text-sm font-semibold leading-snug text-slate-800">{notice.title}</p>
+                    <div className="mt-1.5 flex items-center justify-between gap-2">
+                      <span className="text-xs text-slate-400">{shortDate(new Date(notice.createdAt))}</span>
+                      {notice.priority === "URGENT" && (
+                        <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200">Urgent</span>
+                      )}
+                    </div>
+                  </Link>
+                </li>
+              ))
+            ) : (
+              <li className="px-5 py-12 text-center text-sm text-slate-500">
+                {noticesLoading ? "Loading notices…" : "No notices for now."}
+              </li>
+            )}
+          </ul>
+          <Link to="/dr/notice" className="flex items-center justify-center gap-1 border-t border-slate-100 px-5 py-3.5 text-sm font-medium text-[#355E3B] hover:bg-slate-50">
+            Open notice board <ArrowRight size={14} />
+          </Link>
+        </div>
+      </section>
+    </div>
   );
 };
 
