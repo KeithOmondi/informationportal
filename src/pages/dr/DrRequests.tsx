@@ -34,6 +34,7 @@ const KIND_LABEL: Record<Kind, string> = { supplies: "Folders & Registers", furn
 const KIND_ROUTE: Record<Kind, string> = { supplies: "Goes to the store", furniture: "Goes to Court Admin, then the Registrar for approval" };
 const GROUP: Record<string, string> = { FILE_FOLDERS: "File folders", REGISTERS: "Registers", FURNITURE: "Furniture" };
 // Folders and registers are separate tabs in one request; furniture is a single list
+const ORDER = ["FILE_FOLDERS", "REGISTERS", "FURNITURE"];
 const TABS_FOR: Record<Kind, string[]> = { supplies: ["FILE_FOLDERS", "REGISTERS"], furniture: ["FURNITURE"] };
 const ONE: Record<string, [string, string]> = { FILE_FOLDERS: ["file folder", "file folders"], REGISTERS: ["register", "registers"] };
 const FIND: Record<string, string> = { FILE_FOLDERS: "a file folder", REGISTERS: "a register", FURNITURE: "furniture" };
@@ -363,14 +364,27 @@ function RequestDetail({ id, onClose, onChanged }: { id: string; onClose: () => 
               {d.decision_note && <div className="mt-1 text-sm text-slate-700">Registrar: {d.decision_note}</div>}
             </div>
 
-            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-              {d.lines.map((l) => (
-                <li key={l.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                  <span className="text-slate-800">{l.item_name}</span>
-                  <span className="font-semibold text-slate-800">{l.quantity.toLocaleString()}{l.unit && <span className="ml-1 font-normal text-slate-400">{l.unit}</span>}</span>
-                </li>
-              ))}
-            </ul>
+            {/* Grouped by type, so a folder and a register with the same name are told apart */}
+            {[...new Set(d.lines.map((l) => l.station_group))]
+              .sort((x, y) => (ORDER.indexOf(x) + 99) % 99 - (ORDER.indexOf(y) + 99) % 99)
+              .map((g) => {
+                const ls = d.lines.filter((l) => l.station_group === g);
+                return (
+                  <div key={g}>
+                    <div className="mb-1 text-[10px] font-black uppercase tracking-[0.15em] text-[#C5A059]">
+                      {GROUP[g] ?? g} · {ls.length} item{ls.length === 1 ? "" : "s"}
+                    </div>
+                    <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                      {ls.map((l) => (
+                        <li key={l.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                          <span className="text-slate-800">{l.item_name}</span>
+                          <span className="font-semibold text-slate-800">{l.quantity.toLocaleString()}{l.unit && <span className="ml-1 font-normal text-slate-400">{l.unit}</span>}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
 
             {d.can_confirm_receipt && (
               <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
