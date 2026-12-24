@@ -25,6 +25,7 @@ interface Detail extends Summary {
   timeline: { at: string; by_name: string; what: string }[];
   can_withdraw: boolean;
   can_confirm_receipt: boolean;
+  ems_no: string | null;
 }
 
 const errMsg = (e: unknown, fb: string) => (e as { response?: { data?: { message?: string } } })?.response?.data?.message || fb;
@@ -360,6 +361,7 @@ function RequestDetail({ id, onClose, onChanged }: { id: string; onClose: () => 
             <div className="rounded-xl bg-slate-50 p-3">
               <div className="flex flex-wrap items-center gap-2"><Pill s={d.stage} /></div>
               <div className="mt-1 text-sm text-slate-600">Where it is: <span className="font-semibold text-slate-800">{d.stage.where}</span></div>
+              {d.ems_no && <div className="mt-1 text-sm text-slate-600">EMS No: <span className="font-mono font-semibold text-slate-800">{d.ems_no}</span></div>}
               {d.return_reason && <div className="mt-1 text-sm text-slate-700">Reason: {d.return_reason}</div>}
               {d.decision_note && <div className="mt-1 text-sm text-slate-700">Registrar: {d.decision_note}</div>}
             </div>
