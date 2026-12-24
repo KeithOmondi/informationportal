@@ -33,6 +33,15 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-KE", { day: "nume
 const KIND_LABEL: Record<Kind, string> = { supplies: "Folders & Registers", furniture: "Furniture" };
 const KIND_ROUTE: Record<Kind, string> = { supplies: "Goes to the store", furniture: "Goes to Court Admin, then the Registrar for approval" };
 const GROUP: Record<string, string> = { FILE_FOLDERS: "File folders", REGISTERS: "Registers", FURNITURE: "Furniture" };
+// Folders and registers are separate tabs in one request; furniture is a single list
+const TABS_FOR: Record<Kind, string[]> = { supplies: ["FILE_FOLDERS", "REGISTERS"], furniture: ["FURNITURE"] };
+const ONE: Record<string, [string, string]> = { FILE_FOLDERS: ["file folder", "file folders"], REGISTERS: ["register", "registers"] };
+const FIND: Record<string, string> = { FILE_FOLDERS: "a file folder", REGISTERS: "a register", FURNITURE: "furniture" };
+/** "Civil: Civil Cases" under the Civil heading reads as "Civil Cases" */
+const shortName = (i: Item) => {
+  const p = `${i.category}: `;
+  return i.name.toLowerCase().startsWith(p.toLowerCase()) && i.name.length > p.length ? i.name.slice(p.length) : i.name;
+};
 const TONE: Record<Tone, string> = {
   waiting: "bg-amber-50 text-amber-800 ring-amber-200",
   progress: "bg-sky-50 text-sky-800 ring-sky-200",
@@ -159,6 +168,9 @@ function NewRequest({ kind, onClose, onSent }: { kind: Kind; onClose: () => void
   // Read again on opening: the station may have changed since the page was loaded
   const [station, setStation] = useState<{ id: string; name: string } | null>(null);
   const [qty, setQty] = useState<Record<string, string>>({});
+  const tabs = TABS_FOR[kind];
+  const [tab, setTab] = useState(tabs[0]);
+  const [cat, setCat] = useState("");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -175,8 +187,18 @@ function NewRequest({ kind, onClose, onSent }: { kind: Kind; onClose: () => void
     [qty],
   );
   const bad = picked.some((p) => !Number.isInteger(p.quantity) || p.quantity < 1);
-  const shown = (items ?? []).filter((i) => !q.trim() || `${i.name} ${i.category}`.toLowerCase().includes(q.trim().toLowerCase()));
-  const groups = [...new Set(shown.map((i) => `${GROUP[i.station_group] ?? i.station_group} · ${i.category}`))];
+  const all = items ?? [];
+  const term = q.trim().toLowerCase();
+  const hits = (i: Item) => !term || `${i.name} ${i.category}`.toLowerCase().includes(term);
+  const inTab = all.filter((i) => i.station_group === tab);
+  const cats = [...new Set(inTab.map((i) => i.category))];
+  const shown = inTab.filter((i) => (!cat || i.category === cat) && hits(i));
+  const groups = [...new Set(shown.map((i) => i.category))];
+  const pickedIn = (g: string, c?: string) =>
+    all.filter((i) => i.station_group === g && (!c || i.category === c) && (qty[i.id] ?? "").trim() !== "").length;
+  // A search with nothing here but matches on the other tab offers to go there
+  const elsewhere = term ? tabs.filter((t) => t !== tab).map((t) => ({ t, n: all.filter((i) => i.station_group === t && hits(i)).length })).filter((x) => x.n > 0) : [];
+  const goTab = (t: string) => { setTab(t); setCat(""); };
 
   const send = async () => {
     setBusy(true);
@@ -191,44 +213,100 @@ function NewRequest({ kind, onClose, onSent }: { kind: Kind; onClose: () => void
     }
   };
 
+  const chip = (on: boolean) =>
+    `inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 transition-colors ${
+      on ? "bg-[#355E3B] text-white ring-[#355E3B]" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50"}`;
+
   return (
     <Modal title={`New request: ${KIND_LABEL[kind]}`} sub={`${station?.name ?? "Checking your station…"} · ${KIND_ROUTE[kind]}`} onClose={onClose}>
-      <div className="border-b border-slate-100 px-5 py-3">
+      <div className="space-y-3 border-b border-slate-100 px-5 py-3">
+        {tabs.length > 1 && (
+          <div role="tablist" aria-label="What to request" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+            {tabs.map((t) => {
+              const n = pickedIn(t);
+              return (
+                <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => goTab(t)}
+                  className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                    tab === t ? "bg-white text-[#355E3B] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
+                  {GROUP[t] ?? t}
+                  <span className="text-xs font-normal text-slate-400">{all.filter((i) => i.station_group === t).length}</span>
+                  {n > 0 && <span className="rounded-full bg-emerald-600 px-1.5 text-[11px] font-bold text-white">{n} picked</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find an item"
-            className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-[#355E3B] focus:outline-none" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Find ${FIND[tab] ?? "an item"}`} aria-label="Find an item"
+            className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-9 text-sm focus:border-[#355E3B] focus:outline-none" />
+          {q && (
+            <button type="button" onClick={() => setQ("")} aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"><X size={14} /></button>
+          )}
         </div>
+        {cats.length > 1 && (
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+            <button type="button" onClick={() => setCat("")} className={chip(!cat)}>All</button>
+            {cats.map((c) => {
+              const n = pickedIn(tab, c);
+              return (
+                <button key={c} type="button" onClick={() => setCat(cat === c ? "" : c)} className={chip(cat === c)}>
+                  {c}{n > 0 && <span className={`rounded-full px-1.5 text-[10px] font-bold ${cat === c ? "bg-white/25" : "bg-emerald-100 text-emerald-800"}`}>{n}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
-      <div className="flex-1 overflow-y-auto px-5 py-3">
+      <div className="min-h-[40vh] flex-1 overflow-y-auto px-5 py-3">
         {items === null ? (
           <div className="flex items-center gap-2 p-6 text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading items…</div>
         ) : shown.length === 0 ? (
-          <p className="p-6 text-center text-sm text-slate-500">No item matches.</p>
+          <div className="p-6 text-center text-sm text-slate-500">
+            {inTab.length === 0 ? `No ${(GROUP[tab] ?? "items").toLowerCase()} are on the list yet.` : "No item matches."}
+            {cat && term && <div className="mt-1">Searching in {cat} only. <button type="button" onClick={() => setCat("")} className="font-semibold text-[#355E3B] underline">Search all</button></div>}
+            {elsewhere.map((x) => (
+              <div key={x.t} className="mt-2">
+                <button type="button" onClick={() => goTab(x.t)} className="font-semibold text-[#355E3B] underline">
+                  {x.n} match{x.n === 1 ? "" : "es"} in {GROUP[x.t] ?? x.t}
+                </button>
+              </div>
+            ))}
+          </div>
         ) : (
-          groups.map((g) => (
-            <div key={g} className="mb-4">
-              <div className="mb-1 text-[10px] font-black uppercase tracking-[0.15em] text-[#C5A059]">{g}</div>
-              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-                {shown.filter((i) => `${GROUP[i.station_group] ?? i.station_group} · ${i.category}` === g).map((i) => {
-                  const v = qty[i.id] ?? "";
-                  return (
-                    <li key={i.id} className={`flex items-center gap-3 px-3 py-2 ${v ? "bg-emerald-50/50" : ""}`}>
-                      <div className="min-w-0 flex-1 text-sm text-slate-800">{i.name}{i.unit && <span className="ml-1 text-xs text-slate-400">({i.unit})</span>}</div>
-                      <input type="number" inputMode="numeric" min={1} placeholder="Qty" value={v} aria-label={`Quantity of ${i.name}`}
-                        onChange={(e) => setQty((x) => ({ ...x, [i.id]: e.target.value }))}
-                        className="w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-right text-sm focus:border-[#355E3B] focus:outline-none" />
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))
+          <>
+            {groups.map((g) => (
+              <div key={g} className="mb-4">
+                <div className="mb-1 text-[10px] font-black uppercase tracking-[0.15em] text-[#C5A059]">{g}</div>
+                <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                  {shown.filter((i) => i.category === g).map((i) => {
+                    const v = qty[i.id] ?? "";
+                    return (
+                      <li key={i.id} className={`flex items-center gap-3 px-3 py-2 ${v ? "bg-emerald-50/50" : ""}`}>
+                        <div className="min-w-0 flex-1 text-sm text-slate-800">{shortName(i)}{i.unit && <span className="ml-1 text-xs text-slate-400">({i.unit})</span>}</div>
+                        <input type="number" inputMode="numeric" min={1} placeholder="Qty" value={v} aria-label={`Quantity of ${i.name}`}
+                          onChange={(e) => setQty((x) => ({ ...x, [i.id]: e.target.value }))}
+                          className="w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-right text-sm focus:border-[#355E3B] focus:outline-none" />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+            {elsewhere.map((x) => (
+              <button key={x.t} type="button" onClick={() => goTab(x.t)} className="mb-2 text-sm font-semibold text-[#355E3B] underline">
+                Also {x.n} match{x.n === 1 ? "" : "es"} in {GROUP[x.t] ?? x.t}
+              </button>
+            ))}
+          </>
         )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-3">
         <div className="text-sm text-slate-600">
-          {picked.length === 0 ? "Enter a quantity next to each item you need." : `${picked.length} item${picked.length === 1 ? "" : "s"} picked`}
+          {picked.length === 0
+            ? "Enter a quantity next to each item you need."
+            : `${picked.length} item${picked.length === 1 ? "" : "s"} picked${tabs.length > 1 ? ` (${tabs.map((t) => { const n = pickedIn(t); return `${n} ${(ONE[t] ?? [t, t])[n === 1 ? 0 : 1]}`; }).join(", ")})` : ""}`}
           {bad && <div className="text-xs text-rose-700">Quantities must be whole numbers, 1 or more.</div>}
         </div>
         <button type="button" disabled={busy || !station || picked.length === 0 || bad} onClick={() => void send()}
