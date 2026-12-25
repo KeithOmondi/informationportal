@@ -14,7 +14,7 @@ import DrPageHeader from "../../components/dr/DrPageHeader";
 type Kind = "supplies" | "furniture";
 type Tone = "waiting" | "progress" | "done" | "stopped";
 interface Stage { label: string; where: string; tone: Tone }
-interface Setup { name: string; station: { id: string; name: string } | null; open: boolean; opens_on_text: string }
+interface Setup { name: string; station: { id: string; name: string } | null; open: boolean; paused?: boolean; opens_on_text: string }
 interface Item { id: string; name: string; unit: string | null; station_group: string; category: string }
 interface Summary {
   id: string; ref_no: string; kind: Kind; created_at: string; line_count: number; total_qty: number; stage: Stage;
@@ -95,7 +95,11 @@ export default function DrRequests() {
         </p>
       )}
       {setup && setup.station && !setup.open && (
-        <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">Requests from this portal open on {setup.opens_on_text}. Until then, please send requests as you do now.</p>
+        <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          {setup.paused
+            ? "Requests from this portal are paused for now. Please send requests as you do now."
+            : `Requests from this portal open on ${setup.opens_on_text}. Until then, please send requests as you do now.`}
+        </p>
       )}
 
       <div className="grid gap-3 sm:grid-cols-2">
